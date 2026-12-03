@@ -8,7 +8,7 @@ Esta arquitectura cumple los requisitos de `AGENTS.md`, `docs/ANALISIS_EXCEL.md`
 
 La hoja INVENTARIO no participa en el modelo ni en una importación futura.
 
-La implementación actual incluye expedientes, asistencia, evaluaciones, celebraciones/asignaciones y horarios habituales de misa. Celebraciones permanece independiente de los horarios habituales y reutiliza las tablas de dominio existentes, con una migración incremental para snapshots, cupos, suplencias, auditoría de responsables y permisos. Los horarios de misa reutilizan `services` y `monaguillo_services`, con periodos de vigencia y periodos de participación históricos; `availability` sigue siendo un concepto separado y aún no está implementado. La PWA/offline permanece para etapas posteriores.
+La implementación actual incluye expedientes, asistencia, evaluaciones, celebraciones/asignaciones, horarios habituales de misa y configuración general. Configuración guarda el nombre institucional, enlaza a los módulos que ya administran sus catálogos y muestra el estado de la API; no duplica catálogos ni expone el diagnóstico protegido de la base de datos. Celebraciones permanece independiente de los horarios habituales y reutiliza las tablas de dominio existentes, con una migración incremental para snapshots, cupos, suplencias, auditoría de responsables y permisos. Los horarios de misa reutilizan `services` y `monaguillo_services`, con periodos de vigencia y periodos de participación históricos; `availability` sigue siendo un concepto separado y aún no está implementado. La PWA/offline permanece para etapas posteriores.
 
 ## Arquitectura general
 

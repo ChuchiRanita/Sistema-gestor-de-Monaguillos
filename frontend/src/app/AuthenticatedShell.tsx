@@ -44,12 +44,16 @@ export default function AuthenticatedShell({
   children,
   page,
   user,
+  organizationName,
+  organizationNameError,
   onNavigate,
   onLogout,
 }: {
   children: ReactNode
   page: SectionId
   user: SessionUser
+  organizationName: string | null
+  organizationNameError: string
   onNavigate: (page: SectionId) => void
   onLogout: () => Promise<void>
 }) {
@@ -93,7 +97,7 @@ export default function AuthenticatedShell({
             C
           </span>
           <span className="brand-copy">
-            <strong>Coordinación</strong>
+            <strong>{organizationName?.trim() || 'Coordinación'}</strong>
             <span>Monaguillos</span>
           </span>
         </button>
@@ -117,6 +121,11 @@ export default function AuthenticatedShell({
           </button>
         </div>
       </header>
+      {organizationNameError && (
+        <p className="form-error settings-brand-error" role="status">
+          {organizationNameError}
+        </p>
+      )}
 
       <div className="workspace">
         <aside className="sidebar" aria-label="Navegación principal">

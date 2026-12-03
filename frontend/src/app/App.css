@@ -50,14 +50,19 @@
 
 .brand-copy {
   display: grid;
+  min-width: 0;
+  max-width: 260px;
   gap: 1px;
   line-height: 1.15;
 }
 
 .brand-copy strong {
+  overflow: hidden;
   color: #292438;
   font-size: 14px;
   font-weight: 700;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 
 .brand-copy span,

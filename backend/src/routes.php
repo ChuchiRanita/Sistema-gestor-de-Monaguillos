@@ -10,6 +10,7 @@ use App\Http\Controllers\HealthController;
 use App\Http\Controllers\DatabaseHealthController;
 use App\Http\Controllers\MassSchedulesController;
 use App\Http\Controllers\MonaguillosController;
+use App\Http\Controllers\SettingsController;
 use App\Http\Controllers\UsersController;
 use App\Http\Router;
 use App\Infrastructure\Database\MigrationRunner;
@@ -24,6 +25,7 @@ $celebrationsController = new CelebrationsController($sessions);
 $massSchedulesController = new MassSchedulesController($sessions);
 $evaluationsController = new EvaluationsController($sessions);
 $monaguillosController = new MonaguillosController($sessions);
+$settingsController = new SettingsController($sessions);
 $usersController = new UsersController($sessions);
 $databaseHealthController = new DatabaseHealthController(
     new MigrationRunner(dirname(__DIR__, 2) . '/database/migrations'),
@@ -34,6 +36,11 @@ $router->get('/api/health/database', [$databaseHealthController, 'show']);
 $router->get('/api/auth/me', [$authController, 'me']);
 $router->post('/api/auth/login', [$authController, 'login']);
 $router->post('/api/auth/logout', [$authController, 'logout']);
+$router->get('/api/settings/coordination', [$settingsController, 'coordination']);
+$router->patch(
+    '/api/settings/coordination',
+    [$settingsController, 'updateCoordination'],
+);
 $router->get('/api/attendance/session-types', [$attendanceController, 'types']);
 $router->post('/api/attendance/session-types', [$attendanceController, 'createType']);
 $router->get('/api/attendance/sessions', [$attendanceController, 'index']);

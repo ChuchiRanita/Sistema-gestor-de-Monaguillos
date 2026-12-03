@@ -100,6 +100,8 @@ El diagnóstico de base de datos (`GET /api/health/database`) requiere el secret
 | `POST` | `/api/auth/login` | Público con token CSRF de sesión; error genérico para credenciales inválidas. |
 | `POST` | `/api/auth/logout` | Token CSRF requerido. |
 | `GET` | `/api/auth/me` | Público; devuelve estado de autenticación y CSRF, nunca datos de contraseña. |
+| `GET` | `/api/settings/coordination` | Requiere una sesión autenticada; solo devuelve el nombre institucional opcional. |
+| `PATCH` | `/api/settings/coordination` | Requiere `catalogs.manage`, token CSRF y nombre validado en el servidor. |
 | `GET` | `/api/users` | Requiere `users.read`. |
 | `POST` | `/api/users` | Requiere `users.manage` y token CSRF. |
 | `PATCH` | `/api/users/{id}` | Requiere `users.manage` y token CSRF; cambia rol o estado. |

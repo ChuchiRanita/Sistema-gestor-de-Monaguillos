@@ -5,13 +5,19 @@ import {
   ApiError,
   createUser,
   getSession,
+  getCoordinationSettings,
   listUsers,
   login,
   logout,
   resetUserPassword,
   updateUser,
 } from '../services/api'
-import type { ManagedUser, SessionUser, UserRole } from '../services/api'
+import type {
+  CoordinationSettings,
+  ManagedUser,
+  SessionUser,
+  UserRole,
+} from '../services/api'
 import {
   getVisibleNavigation,
   type SectionId,
@@ -21,6 +27,7 @@ import AttendancePage from '../features/attendance/AttendancePage'
 import EvaluationPage from '../features/evaluations/EvaluationPage'
 import CelebrationsPage from '../features/celebrations/CelebrationsPage'
 import MassSchedulesPage from '../features/mass-schedules/MassSchedulesPage'
+import SettingsPage from '../features/settings/SettingsPage'
 import { DashboardPage, SectionPlaceholder } from './WorkspacePages'
 import './App.css'
 
@@ -41,6 +48,9 @@ function errorMessage(error: unknown): string {
 function App() {
   const [appState, setAppState] = useState<AppState>({ status: 'loading' })
   const [page, setPage] = useState<SectionId>('home')
+  const [coordinationSettings, setCoordinationSettings] =
+    useState<CoordinationSettings>({ organizationName: null })
+  const [settingsLoadError, setSettingsLoadError] = useState('')
 
   useEffect(() => {
     const controller = new AbortController()
@@ -92,11 +102,15 @@ function App() {
       await logout(appState.csrfToken)
       const session = await getSession()
       setAppState({ status: 'anonymous', csrfToken: session.csrfToken })
+      setCoordinationSettings({ organizationName: null })
+      setSettingsLoadError('')
       setPage('home')
     } catch (error) {
       if (error instanceof ApiError && error.status === 401) {
         const session = await getSession()
         setAppState({ status: 'anonymous', csrfToken: session.csrfToken })
+        setCoordinationSettings({ organizationName: null })
+        setSettingsLoadError('')
         setPage('home')
         return
       }
@@ -107,6 +121,8 @@ function App() {
 
   const handleSessionExpired = useCallback(() => {
     setAppState({ status: 'loading' })
+    setCoordinationSettings({ organizationName: null })
+    setSettingsLoadError('')
     getSession()
       .then((session) => {
         setAppState({ status: 'anonymous', csrfToken: session.csrfToken })
@@ -116,6 +132,35 @@ function App() {
         setAppState({ status: 'error', message: errorMessage(error) })
       })
   }, [])
+
+  const authenticatedUserId =
+    appState.status === 'authenticated' ? appState.user.id : null
+
+  useEffect(() => {
+    if (authenticatedUserId === null) {
+      return
+    }
+
+    const controller = new AbortController()
+    getCoordinationSettings(controller.signal)
+      .then((settings) => {
+        setCoordinationSettings(settings)
+        setSettingsLoadError('')
+      })
+      .catch((error: unknown) => {
+        if (!controller.signal.aborted) {
+          if (error instanceof ApiError && error.status === 401) {
+            handleSessionExpired()
+            return
+          }
+          setSettingsLoadError(
+            'No se pudo cargar el nombre de la coordinación configurado.',
+          )
+        }
+      })
+
+    return () => controller.abort()
+  }, [authenticatedUserId, handleSessionExpired])
 
   if (appState.status === 'loading') {
     return (
@@ -160,6 +205,8 @@ function App() {
     <AuthenticatedShell
       page={activePage}
       user={appState.user}
+      organizationName={coordinationSettings.organizationName}
+      organizationNameError={settingsLoadError}
       onNavigate={setPage}
       onLogout={handleLogout}
     >
@@ -200,6 +247,17 @@ function App() {
           actor={appState.user}
           csrfToken={appState.csrfToken}
           onSessionExpired={handleSessionExpired}
+        />
+      ) : activePage === 'settings' ? (
+        <SettingsPage
+          user={appState.user}
+          csrfToken={appState.csrfToken}
+          onNavigate={setPage}
+          onSessionExpired={handleSessionExpired}
+          onSettingsSaved={(settings) => {
+            setCoordinationSettings(settings)
+            setSettingsLoadError('')
+          }}
         />
       ) : (
         <SectionPlaceholder page={activePage} />

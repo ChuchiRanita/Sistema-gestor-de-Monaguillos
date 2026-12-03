@@ -31,6 +31,7 @@ Principios:
 - La migración `202612020004` agrega `auth_login_attempts` para bloquear intentos repetidos sin almacenar nombres de usuario o IP en claro.
 - La migración `202612030001` se aplicó localmente. Agrega snapshots y responsables a celebraciones/asignaciones, crea `celebration_role_requirements` y carga permisos granulares. El SQL emplea ALTERs e índices compatibles con MySQL/MariaDB; aún debe validarse en la versión exacta de MariaDB de NEUBOX.
 - La migración `202612030002` se aplicó localmente contra MySQL Community Server 8.4.3 y el estado quedó actualizado. Reutiliza el catálogo `services` y `monaguillo_services`, crea las dos tablas de periodos y asigna los permisos de lectura/gestión. La compatibilidad con la versión exacta de MariaDB de NEUBOX sigue pendiente de validar.
+- La migración `202612030003` se aplicó localmente y crea `coordination_settings` para guardar el nombre institucional opcional. No carga un nombre predeterminado; la fila se crea al guardar el primer valor. La compatibilidad con la versión exacta de MariaDB de NEUBOX aún debe validarse.
 
 El diagnóstico `GET /api/health/database` informa `backend`, `database` y `migrations_up_to_date`. Requiere el secreto `DIAGNOSTICS_TOKEN` en el encabezado `X-Diagnostics-Token`; respuestas y logs no exponen credenciales ni detalles internos.
 
@@ -77,6 +78,7 @@ Los nombres son los usados en la migración inicial. Los campos `id` son UUID `C
 | `roles` | `id`, `code` único, `name`, `is_active`. Datos iniciales: Administrador, Coordinador y Consulta. |
 | `permissions` | `id`, `code` único, `description`. Las migraciones `202612020002` y `202612020005` registran los permisos generales y específicos de expedientes descritos en [SECURITY.md](./SECURITY.md). |
 | `role_permissions` | `role_id`, `permission_id`; clave única compuesta. La migración de permisos asigna todos al Administrador; al Coordinador, permisos de lectura/gestión operativa y catálogos; a Consulta, solo lectura de expedientes, asistencia, evaluaciones, celebraciones y horarios habituales. |
+| `coordination_settings` | Fila opcional con `id` fijo `1`, `organization_name` y `updated_at`. No contiene valores precargados ni información sensible. |
 | `auth_login_attempts` | `login_key` SHA-256 único del par usuario/IP, `failed_attempts`, `last_failed_at`, `locked_until`, `updated_at`. No guarda usuario ni dirección IP en claro. Tras cinco fallos bloquea el par 15 minutos; filas antiguas se eliminan gradualmente, sin Cron. |
 
 No hay registro público. El Administrador crea, desactiva y asigna cuentas. La política exacta por rol se especifica en [SECURITY.md](./SECURITY.md).

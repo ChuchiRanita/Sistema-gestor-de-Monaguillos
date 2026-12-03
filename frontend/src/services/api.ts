@@ -3,6 +3,10 @@ export interface ApiHealth {
   service: string
 }
 
+export interface CoordinationSettings {
+  organizationName: string | null
+}
+
 export interface SessionUser {
   id: string
   username: string
@@ -675,6 +679,17 @@ function isApiHealth(value: unknown): value is ApiHealth {
   )
 }
 
+function readCoordinationSettings(value: unknown): CoordinationSettings {
+  if (
+    !isRecord(value) ||
+    (typeof value.organizationName !== 'string' && value.organizationName !== null)
+  ) {
+    throw new Error('La API devolvió la configuración general con un formato no válido.')
+  }
+
+  return { organizationName: value.organizationName }
+}
+
 function isSessionUser(value: unknown): value is SessionUser {
   if (!isRecord(value) || !isRecord(value.role)) {
     return false
@@ -902,6 +917,34 @@ export async function getApiHealth(
   }
 
   return payload
+}
+
+export async function getCoordinationSettings(
+  signal?: AbortSignal,
+): Promise<CoordinationSettings> {
+  const payload = await request('/settings/coordination', { signal })
+
+  if (!isRecord(payload)) {
+    throw new Error('La API devolvió la configuración general con un formato no válido.')
+  }
+
+  return readCoordinationSettings(payload.settings)
+}
+
+export async function saveCoordinationSettings(
+  organizationName: string,
+  csrfToken: string,
+): Promise<CoordinationSettings> {
+  const payload = await request(
+    '/settings/coordination',
+    jsonOptions('PATCH', { organizationName }, csrfToken),
+  )
+
+  if (!isRecord(payload)) {
+    throw new Error('La API devolvió la configuración general con un formato no válido.')
+  }
+
+  return readCoordinationSettings(payload.settings)
 }
 
 export function getSession(
