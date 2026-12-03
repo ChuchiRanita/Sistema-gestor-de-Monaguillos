@@ -16,6 +16,8 @@ Este documento es una política propuesta, no ejecuta respaldos ni instala herra
 
 Las entradas de auditoría e importación y los recibos de sincronización deben incluirse en el respaldo de base de datos, salvo que se acuerde una retención distinta compatible con auditoría y trazabilidad.
 
+La base incluye resultados y observaciones cualitativas de evaluaciones, que pueden ser información sensible de menores. Los dumps deben recibir la misma protección de acceso, cifrado, transporte y retención que el resto de datos personales; no incluir respuestas individuales en reportes o logs externos.
+
 ## Frecuencia y retención propuestas
 
 Sin Cron Jobs, una persona designada realiza el respaldo y anota fecha, versión de aplicación, método y resultado:

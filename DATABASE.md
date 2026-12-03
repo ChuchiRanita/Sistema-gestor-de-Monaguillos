@@ -59,7 +59,7 @@ users ──< audit_log
 users ──< sync_operations
 ```
 
-La línea de catálogo `attendance_mark_types` no constituye una interpretación de los valores del Excel. No se crearán valores “presente”/“ausente” por defecto ni se enlazarán marcas antiguas hasta que se confirme su significado.
+Los códigos actuales de `attendance_mark_types` definen los estados para nuevas sesiones del sistema y no interpretan los valores del Excel. Las marcas antiguas sin código o con `raw_value` no se asocian automáticamente a esos estados.
 
 ## Tablas implementadas
 
@@ -96,23 +96,27 @@ Las fechas de **INICIO/TERMINO** de REGISTRO no se asignarán a `valid_from/vali
 | Tabla | Campos importantes y propósito |
 |---|---|
 | `attendance_session_types` | `id`, `name`, `is_active`, marcas de tiempo. Tipos agregables desde la aplicación (dominical, entre semana y sabatino son ejemplos). |
-| `attendance_sessions` | `id`, `session_type_id`, `session_date`, `start_time` opcional, `title`/`notes`, `created_by`, `version`, marcas de tiempo, `archived_at` opcional. Una sesión concreta. |
-| `attendance_mark_types` | `id`, `name`, `is_active`, `description`, marcas de tiempo. Catálogo configurable; solo se poblará cuando se definan marcas válidas. |
-| `attendance_records` | `id`, `session_id`, `monaguillo_id`, `mark_type_id` nullable, `raw_value` nullable, `source_entry_id` opcional, `version`, marcas de tiempo. Una marca por persona/sesión; restricción única propuesta `(session_id, monaguillo_id)`. `raw_value` conserva un dato aún no interpretado, no significa estado. |
+| `attendance_sessions` | `id`, `session_type_id`, `session_date`, `start_time` opcional, `title`/`notes`, `status` (`open`/`closed`), `closed_by`/`closed_at`, `created_by`, `version`, marcas de tiempo y `archived_at` opcional. Una sesión concreta; varias actividades pueden ocurrir en la misma fecha. |
+| `attendance_mark_types` | `id`, `name`, `code` estable, `is_active`, `description`, marcas de tiempo. La migración `202612020006_expand_attendance_workflow.sql` carga `pending`, `present`, `absent` y `justified`; Pendiente no representa ausencia. |
+| `attendance_records` | `id`, `session_id`, `monaguillo_id`, `mark_type_id` nullable, `raw_value` nullable, `observation` opcional, `recorded_by`/`recorded_at`, `source_entry_id` opcional, `version`, marcas de tiempo. Una marca por persona/sesión con unicidad `(session_id, monaguillo_id)`. `raw_value` preexistente se conserva y no se interpreta. |
 
-Las celdas vacías no se convierten en registros de ausencia. Las correcciones de una marca ya registrada deben quedar auditadas. La unicidad de una persona por sesión debe confirmarse si se requiere permitir varios registros/horarios en una misma sesión.
+Al crear una sesión se registra una instantánea explícita de los monaguillos activos como Pendiente. Las altas posteriores no se agregan automáticamente; un operador con permiso las agrega explícitamente. Las marcas históricas sin tipo permanecen sin clasificar y no se convierten en Pendiente. Los cambios de marca y de sesión se registran en `audit_log`.
+
+El porcentaje se calcula como `presentes / (presentes + ausentes + justificados) × 100`; los pendientes y los registros sin clasificar se excluyen. Si el denominador es cero, la API devuelve `null`. El esquema permite una sola marca por monaguillo y sesión; si se necesitara marcar varias partes/horarios independientes dentro de una actividad, se requeriría modelar segmentos.
 
 ### Evaluaciones
 
 | Tabla | Campos importantes y propósito |
 |---|---|
 | `evaluation_types` | `id`, `name`, `description`, `is_active`, marcas de tiempo. Clasificación configurable. |
-| `evaluation_templates` | `id`, `evaluation_type_id`, `name`, `is_active`, marcas de tiempo. Identidad estable de una plantilla reutilizable. |
-| `evaluation_template_versions` | `id`, `template_id`, `version_number`, `questions_possible`, `max_score`, `scoring_method`/parámetros declarativos, `created_at`. Versión inmutable al ser utilizada; cambios posteriores crean versión nueva. No ejecutar fórmulas arbitrarias almacenadas como código. |
-| `evaluation_applications` | `id`, `template_version_id`, `application_date`, `title`/`notes`, `created_by`, `created_at`, `updated_at`, `archived_at` opcional. Aplicación concreta de una versión; una versión se puede volver a usar en distintas aplicaciones. |
-| `evaluation_results` | `id`, `application_id`, `monaguillo_id`, `questions_possible`, `correct_count` decimal, `score` decimal, `source_entry_id` opcional, `version`, marcas de tiempo. Clave única propuesta `(application_id, monaguillo_id)`; nuevos intentos se registran en otra aplicación. |
+| `evaluation_templates` | `id`, `evaluation_type_id`, `name`, `description`, `is_active`, marcas de tiempo. Identidad estable de una plantilla reutilizable. |
+| `evaluation_template_versions` | `id`, `template_id`, `version_number`, snapshot de nombre/descripción/tipo, `criteria_json`, `questions_possible`, `max_score`, `scoring_method`/parámetros declarativos, `created_at`. Cada guardado de plantilla crea una nueva versión con criterios ordenados y tipos de respuesta; no ejecutar fórmulas arbitrarias almacenadas como código. |
+| `evaluation_applications` | `id`, `template_version_id`, `application_date`, `title`/`notes`, `status` (`open`/`closed`), `closed_by`/`closed_at`, `created_by`, `version`, marcas de tiempo y `archived_at` opcional. Aplicación concreta de una versión; el cierre bloquea edición normal. |
+| `evaluation_results` | Una fila por `(application_id, monaguillo_id)` explícitamente inscrito; conserva `answers_json`, `score`, observación individual, `evaluated_by`/`evaluated_at`, campos heredados de puntuación, `source_entry_id`, `version` y marcas de tiempo. Un nuevo intento se registra en otra aplicación. |
 
-Los resultados enlazan a la versión exacta usada, no a una plantilla mutable. Así, actualizar la plantilla no cambia la escala ni la definición histórica del resultado. Los detalles por pregunta no se incluyen en el alcance inicial porque el Excel no aporta preguntas; se pueden añadir si se confirma ese requisito.
+Las versiones y aplicaciones conservan snapshots; editar o desactivar una plantilla o tipo no cambia los resultados ya registrados. La estructura de criterios admite respuestas numéricas con máximo, Cumple/No cumple, escalas configurables con o sin puntos y texto cualitativo. El backend valida cada respuesta según el snapshot. La calificación total solo existe si la plantilla incluye criterios puntuables y se capturaron todos; criterios cualitativos o escalas sin puntuación no se convierten en números. Las estadísticas y comparaciones se agrupan por la misma versión.
+
+Al crear una aplicación se insertan filas de resultado vacías para los participantes activos que el operador seleccionó explícitamente. Las altas posteriores requieren una acción explícita; no se añaden monaguillos retroactivamente. Las aplicaciones y plantillas no se borran físicamente. El campo `observation` y las respuestas de criterios cualitativos solo se exponen o modifican con `evaluations.read_observations`; el resto de respuestas y puntuaciones requieren lectura de evaluaciones.
 
 ### Celebraciones, equipos, funciones y asignaciones
 

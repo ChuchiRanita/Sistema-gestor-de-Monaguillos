@@ -14,8 +14,11 @@ Los roles existentes en `roles` son Administrador (`administrator`), Coordinador
 | `monaguillos.read`, `monaguillos.manage` | Sí | Sí | Solo lectura |
 | `monaguillos.create`, `monaguillos.update`, `monaguillos.manage_status` | Sí | Sí | No |
 | `monaguillos.read_contact`, `monaguillos.read_photo` | Sí | Sí | No |
-| `attendance.read`, `attendance.manage` | Sí | Sí | Solo lectura |
-| `evaluations.read`, `evaluations.manage` | Sí | Sí | Solo lectura |
+| `attendance.read` | Sí | Sí | Sí |
+| `attendance.create`, `attendance.update`, `attendance.manage_status`, `attendance.close` | Sí | Sí | No |
+| `attendance.read_observations` | Sí | Sí | No |
+| `evaluations.read` | Sí | Sí | Sí |
+| `evaluations.create`, `evaluations.update`, `evaluations.manage_templates`, `evaluations.record_results`, `evaluations.close`, `evaluations.read_observations` | Sí | Sí | No |
 | `celebrations.read`, `celebrations.manage` | Sí | Sí | Solo lectura |
 | `catalogs.manage` | Sí | Sí | No |
 | `audit.read` | Sí | No | No |
@@ -23,6 +26,10 @@ Los roles existentes en `roles` son Administrador (`administrator`), Coordinador
 Los permisos operativos están precargados para los módulos previstos. El módulo de expedientes ya aplica `monaguillos.read` a listados y expedientes, `monaguillos.create` al alta, `monaguillos.update` a edición y fotografías, y `monaguillos.manage_status` a activación/desactivación. `monaguillos.read_contact` controla tanto la respuesta como el envío de datos del tutor; `monaguillos.read_photo` protege la lectura de imágenes. La migración asigna estos permisos específicos a Administrador y Coordinador, no a Consulta. La coordinación debe confirmar qué campos personales y resultados podrá consultar cada rol antes de habilitar los demás módulos de dominio.
 
 El backend impone un máximo de cinco cuentas activas. No hay autorregistro. Desactivar un usuario, cambiar su rol o restablecer su contraseña incrementa `users.auth_version` e invalida sus sesiones existentes; las referencias históricas de auditoría permanecen. Un operador no puede desactivar su propia cuenta ni quitarse el rol de Administrador.
+
+La migración `202612020006_expand_attendance_workflow.sql` agrega permisos específicos de asistencia para Administrador y Coordinador; Consulta conserva solo lectura. `attendance.read_observations` controla la inclusión de observaciones individuales en los detalles y el historial, y el backend rechaza también intentos de modificarlas sin ese permiso. `attendance.manage` permanece como permiso preexistente, pero las operaciones del módulo usan los permisos específicos.
+
+La migración `202612020007_expand_evaluation_workflow.sql` agrega permisos granulares de evaluaciones para Administrador y Coordinador; Consulta conserva `evaluations.read`. `evaluations.manage` es un permiso heredado y no sustituye los permisos nuevos. Las respuestas cualitativas y las observaciones individuales solo se devuelven o aceptan con `evaluations.read_observations`; el backend vuelve a validar el tipo y el rango de cada respuesta. Cerrar una aplicación impide editar participantes, metadatos o resultados hasta su reapertura por una cuenta con `evaluations.close`.
 
 ## Autenticación y sesiones
 
@@ -98,6 +105,37 @@ El diagnóstico de base de datos (`GET /api/health/database`) requiere el secret
 | `GET` | `/api/monaguillos/{id}/photo` | Requiere `monaguillos.read_photo`; respuesta privada sin caché. |
 | `POST` | `/api/monaguillos/{id}/photo` | Requiere `monaguillos.update` y token CSRF; valida formato, tamaño y dimensiones. |
 | `DELETE` | `/api/monaguillos/{id}/photo` | Requiere `monaguillos.update` y token CSRF. |
+| `GET` | `/api/attendance/session-types` | Requiere `attendance.read`. |
+| `POST` | `/api/attendance/session-types` | Requiere `attendance.create` y token CSRF. |
+| `GET` | `/api/attendance/sessions` | Requiere `attendance.read`; admite búsqueda, tipo, estado, fechas y paginación. |
+| `POST` | `/api/attendance/sessions` | Requiere `attendance.create`, `monaguillos.read` y token CSRF; crea marcas Pendiente para la lista activa inicial. |
+| `GET` | `/api/attendance/sessions/{id}` | Requiere `attendance.read` y `monaguillos.read`; observaciones/fotografías se omiten sin sus permisos. |
+| `PATCH` | `/api/attendance/sessions/{id}` | Requiere `attendance.update` y token CSRF; no modifica sesiones cerradas. |
+| `PATCH` | `/api/attendance/sessions/{id}/status` | Requiere `attendance.close` y token CSRF; permite cerrar y reabrir. |
+| `GET` | `/api/attendance/sessions/{id}/eligible-participants` | Requiere `attendance.read` y `monaguillos.read`. |
+| `POST` | `/api/attendance/sessions/{id}/participants` | Requiere `attendance.update`, `monaguillos.read` y token CSRF. |
+| `PATCH` | `/api/attendance/sessions/{id}/records` | Requiere `attendance.manage_status` y token CSRF; observaciones requieren además `attendance.read_observations`. |
+| `GET` | `/api/attendance/statistics` | Requiere `attendance.read`; pendientes y sin clasificar no cuentan como ausencia ni entran al porcentaje. |
+| `GET` | `/api/attendance/monaguillos/{monaguilloId}/history` | Requiere `attendance.read` y `monaguillos.read`; observaciones privadas se omiten sin `attendance.read_observations`. |
+| `GET` | `/api/evaluations/types` | Requiere `evaluations.read`. |
+| `POST` / `PATCH` | `/api/evaluations/types[/{id}]` | Requiere `evaluations.manage_templates` y token CSRF. |
+| `GET` | `/api/evaluations/templates` | Requiere `evaluations.read`; incluye criterios de la versión más reciente. |
+| `POST` / `PATCH` | `/api/evaluations/templates[/{id}]` | Requiere `evaluations.manage_templates` y token CSRF; cada edición crea una versión nueva. |
+| `GET` | `/api/evaluations/applications` | Requiere `evaluations.read`; admite búsqueda, tipo, estado, fechas y paginación. |
+| `POST` | `/api/evaluations/applications` | Requiere `evaluations.create`, `monaguillos.read` y token CSRF; participantes explícitos. |
+| `GET` | `/api/evaluations/applications/{id}` | Requiere `evaluations.read` y `monaguillos.read`; las respuestas cualitativas/observaciones se omiten sin permiso. |
+| `PATCH` | `/api/evaluations/applications/{id}` | Requiere `evaluations.update` y token CSRF; no modifica aplicaciones cerradas. |
+| `PATCH` | `/api/evaluations/applications/{id}/status` | Requiere `evaluations.close` y token CSRF; permite cerrar y reabrir. |
+| `GET` | `/api/evaluations/applications/{id}/eligible-participants` | Requiere `evaluations.read` y `monaguillos.read`. |
+| `POST` | `/api/evaluations/applications/{id}/participants` | Requiere `evaluations.update`, `monaguillos.read` y token CSRF. |
+| `PATCH` | `/api/evaluations/applications/{id}/participants/{monaguilloId}/result` | Requiere `evaluations.record_results`, `evaluations.read` y token CSRF; texto/observaciones requieren además `evaluations.read_observations`. |
+| `GET` | `/api/evaluations/monaguillos` | Requiere `evaluations.read` y `monaguillos.read`; lista expedientes activos para selección. |
+| `GET` | `/api/evaluations/monaguillos/{monaguilloId}/history` | Requiere `evaluations.read` y `monaguillos.read`; filtros por fechas y tipo, observaciones protegidas. |
+| `GET` | `/api/evaluations/statistics` | Requiere `evaluations.read`; promedios separados por versión de plantilla. |
+
+Las sesiones cerradas no aceptan cambios de datos, participantes ni marcas hasta ser reabiertas por una cuenta con `attendance.close`. El registro inicial de participantes conserva Pendiente; no se marca automáticamente presente ni ausente.
+
+Las aplicaciones cerradas no aceptan modificaciones hasta ser reabiertas con `evaluations.close`. Los snapshots históricos incluyen criterios y nombres de tipo/plantilla. El registro de auditoría no almacena respuestas ni observaciones textuales.
 
 Las fotografías se guardan fuera del webroot con nombre UUID y permisos restrictivos. Solo se aceptan JPG, PNG y WebP, hasta 2 MB y 6000 px por lado. El despliegue debe proteger también los logs y respaldos; la tabla `monaguillos` conserva metadatos, no bytes de imagen. Los expedientes se desactivan en vez de eliminarse para conservar relaciones e historial.
 

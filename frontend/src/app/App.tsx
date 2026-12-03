@@ -17,6 +17,8 @@ import {
   type SectionId,
 } from './navigation'
 import MonaguillosPage from '../features/monaguillos/MonaguillosPage'
+import AttendancePage from '../features/attendance/AttendancePage'
+import EvaluationPage from '../features/evaluations/EvaluationPage'
 import { DashboardPage, SectionPlaceholder } from './WorkspacePages'
 import './App.css'
 
@@ -163,6 +165,18 @@ function App() {
         <DashboardPage user={appState.user} onNavigate={setPage} />
       ) : activePage === 'monaguillos' ? (
         <MonaguillosPage
+          user={appState.user}
+          csrfToken={appState.csrfToken}
+          onSessionExpired={handleSessionExpired}
+        />
+      ) : activePage === 'attendance' ? (
+        <AttendancePage
+          user={appState.user}
+          csrfToken={appState.csrfToken}
+          onSessionExpired={handleSessionExpired}
+        />
+      ) : activePage === 'evaluations' ? (
+        <EvaluationPage
           user={appState.user}
           csrfToken={appState.csrfToken}
           onSessionExpired={handleSessionExpired}

@@ -3,6 +3,7 @@ import type { FormEvent } from 'react'
 import {
   ApiError,
   createMonaguillo,
+  getAttendanceHistory,
   getMonaguillo,
   listMonaguillos,
   removeMonaguilloPhoto,
@@ -14,8 +15,10 @@ import type {
   MonaguilloDraft,
   MonaguilloProfile,
   MonaguilloRecord,
+  AttendanceHistoryItem,
   SessionUser,
 } from '../../services/api'
+import EvaluationHistory from '../evaluations/EvaluationHistory'
 import './MonaguillosPage.css'
 
 const PAGE_SIZE = 25
@@ -358,6 +361,15 @@ export default function MonaguillosPage({
           canManageStatus={canManageStatus}
           canReadContact={canReadContact}
           canReadPhoto={canReadPhoto}
+          canReadAttendance={user.permissions.includes('attendance.read')}
+          canReadAttendanceObservations={user.permissions.includes(
+            'attendance.read_observations',
+          )}
+          canReadEvaluations={user.permissions.includes('evaluations.read')}
+          canReadEvaluationObservations={user.permissions.includes(
+            'evaluations.read_observations',
+          )}
+          onSessionExpired={onSessionExpired}
           busy={busy}
           onBack={showList}
           onEdit={() => {
@@ -807,6 +819,11 @@ function MonaguilloDetails({
   canManageStatus,
   canReadContact,
   canReadPhoto,
+  canReadAttendance,
+  canReadAttendanceObservations,
+  canReadEvaluations,
+  canReadEvaluationObservations,
+  onSessionExpired,
   busy,
   onBack,
   onEdit,
@@ -817,6 +834,11 @@ function MonaguilloDetails({
   canManageStatus: boolean
   canReadContact: boolean
   canReadPhoto: boolean
+  canReadAttendance: boolean
+  canReadAttendanceObservations: boolean
+  canReadEvaluations: boolean
+  canReadEvaluationObservations: boolean
+  onSessionExpired: () => void
   busy: boolean
   onBack: () => void
   onEdit: () => void
@@ -940,6 +962,194 @@ function MonaguilloDetails({
           </section>
         )}
       </div>
+      {canReadAttendance && (
+        <AttendanceHistory
+          monaguilloId={monaguillo.id}
+          canReadObservations={canReadAttendanceObservations}
+          onSessionExpired={onSessionExpired}
+        />
+      )}
+      {canReadEvaluations && (
+        <EvaluationHistory
+          monaguilloId={monaguillo.id}
+          canReadObservations={canReadEvaluationObservations}
+          onSessionExpired={onSessionExpired}
+        />
+      )}
     </>
   )
+}
+
+function AttendanceHistory({
+  monaguilloId,
+  canReadObservations,
+  onSessionExpired,
+}: {
+  monaguilloId: string
+  canReadObservations: boolean
+  onSessionExpired: () => void
+}) {
+  const [items, setItems] = useState<AttendanceHistoryItem[]>([])
+  const [dateFrom, setDateFrom] = useState('')
+  const [dateTo, setDateTo] = useState('')
+  const [page, setPage] = useState(1)
+  const [pageCount, setPageCount] = useState(1)
+  const [total, setTotal] = useState(0)
+  const [loading, setLoading] = useState(true)
+  const [error, setError] = useState('')
+  const [revision, setRevision] = useState(0)
+
+  useEffect(() => {
+    const controller = new AbortController()
+    getAttendanceHistory(
+      monaguilloId,
+      { dateFrom, dateTo, page, perPage: 10 },
+      controller.signal,
+    )
+      .then((result) => {
+        setItems(result.items)
+        setPageCount(result.pagination.pageCount)
+        setTotal(result.pagination.total)
+      })
+      .catch((historyError: unknown) => {
+        if (!controller.signal.aborted) {
+          if (historyError instanceof ApiError && historyError.status === 401) {
+            onSessionExpired()
+          } else {
+            setError(errorMessage(historyError))
+          }
+        }
+      })
+      .finally(() => {
+        if (!controller.signal.aborted) {
+          setLoading(false)
+        }
+      })
+
+    return () => controller.abort()
+  }, [monaguilloId, dateFrom, dateTo, page, revision, onSessionExpired])
+
+  return (
+    <section className="monaguillo-history" aria-labelledby="attendance-history-title">
+      <header className="monaguillo-history-heading">
+        <div>
+          <p className="card-label">HISTORIAL</p>
+          <h2 id="attendance-history-title">Asistencia</h2>
+          <p>Sesiones en las que este monaguillo fue incluido.</p>
+        </div>
+        <div className="monaguillo-history-filters">
+          <label className="field">
+            <span>Desde</span>
+            <input
+              type="date"
+              value={dateFrom}
+              onChange={(event) => {
+                setLoading(true)
+                setError('')
+                setDateFrom(event.target.value)
+                setPage(1)
+              }}
+            />
+          </label>
+          <label className="field">
+            <span>Hasta</span>
+            <input
+              type="date"
+              value={dateTo}
+              onChange={(event) => {
+                setLoading(true)
+                setError('')
+                setDateTo(event.target.value)
+                setPage(1)
+              }}
+            />
+          </label>
+        </div>
+      </header>
+
+      {error && (
+        <div className="monaguillo-history-message" role="alert">
+          <span>{error}</span>
+          <button
+            className="button button-secondary"
+            onClick={() => {
+              setLoading(true)
+              setError('')
+              setRevision((value) => value + 1)
+            }}
+            type="button"
+          >
+            Reintentar
+          </button>
+        </div>
+      )}
+      {loading ? (
+        <p className="monaguillo-history-empty" role="status">Cargando historial…</p>
+      ) : !error && items.length === 0 ? (
+        <p className="monaguillo-history-empty">
+          No hay registros de asistencia para el periodo seleccionado.
+        </p>
+      ) : (
+        <>
+          <div className="monaguillo-history-list">
+            {items.map((item) => (
+              <article className="monaguillo-history-item" key={item.sessionId}>
+                <div>
+                  <strong>{item.activity}</strong>
+                  <span>{formatDate(item.sessionDate)}</span>
+                </div>
+                <span className={`attendance-history-status is-${item.status}`}>
+                  {attendanceStatusLabel(item.status)}
+                </span>
+                {canReadObservations && item.observation && (
+                  <p>{item.observation}</p>
+                )}
+              </article>
+            ))}
+          </div>
+          <div className="monaguillo-history-pagination">
+            <span>{total} registros</span>
+            <button
+              className="button button-secondary"
+              disabled={page <= 1}
+              onClick={() => {
+                setLoading(true)
+                setPage((value) => value - 1)
+              }}
+              type="button"
+            >
+              Anterior
+            </button>
+            <span>{page} / {pageCount}</span>
+            <button
+              className="button button-secondary"
+              disabled={page >= pageCount}
+              onClick={() => {
+                setLoading(true)
+                setPage((value) => value + 1)
+              }}
+              type="button"
+            >
+              Siguiente
+            </button>
+          </div>
+        </>
+      )}
+    </section>
+  )
+}
+
+function attendanceStatusLabel(status: AttendanceHistoryItem['status']): string {
+  switch (status) {
+    case 'present':
+      return 'Presente'
+    case 'absent':
+      return 'Ausente'
+    case 'justified':
+      return 'Justificado'
+    case 'pending':
+      return 'Pendiente'
+    case 'unclassified':
+      return 'Sin clasificar'
+  }
 }
