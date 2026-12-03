@@ -1,0 +1,41 @@
+# Node dependencies and build output
+node_modules/
+**/node_modules/
+frontend/dist/
+**/dist/
+**/dist-ssr/
+
+# Environment files and secrets
+.env
+.env.*
+!.env.example
+**/.env
+**/.env.*
+!**/.env.example
+
+# Local data and the source workbook may contain personal information
+/Copia de Expediente de monaguillos.xlsx
+
+# Logs, temporary files, and editor/OS state
+*.log
+*.tmp
+*.temp
+*.local
+*.swp
+*.swo
+.DS_Store
+Thumbs.db
+.vscode/*
+!.vscode/extensions.json
+.idea/
+
+# PHP dependencies and runtime artifacts
+backend/vendor/
+backend/.phpunit.cache/
+backend/storage/
+
+# Database exports and backups
+*.sql.gz
+*.dump
+*.bak
+*.backup

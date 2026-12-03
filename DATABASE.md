@@ -1,0 +1,172 @@
+# Modelo relacional y esquema implementado
+
+## Propósito y principios
+
+Este documento describe el modelo relacional y las migraciones actuales. `database/migrations/202612020001_create_initial_schema.sql` crea el esquema inicial; las migraciones `202612020002` a `202612020004` agregan permisos, revocación de sesiones y limitación de intentos de login. `202612020005_add_monaguillo_profiles.sql` agrega los datos del expediente y permisos específicos del módulo. `backend/bin/migrate.php` registra y aplica migraciones. No se han importado datos del Excel.
+
+Principios:
+
+- Identificadores estables (UUID) y claves foráneas para las relaciones del dominio.
+- MariaDB/InnoDB, `utf8mb4`, índices en claves foráneas y campos de consulta; transacciones para operaciones relacionadas.
+- Tablas comunes y tipos de catálogo administrables; sin tablas `evaluation_1`, `evaluation_2`, etc. ni tablas por festividad.
+- Separar una capacidad/servicio vigente de una asignación histórica en una celebración.
+- Conservar resultados, asignaciones y marcas históricas; usar bajas lógicas/estado activo en lugar de borrar registros referenciados.
+- Fechas de creación/actualización en UTC para registros modificables. Las fechas y horas de eventos son hora civil local, con zona horaria de aplicación por confirmar.
+- Los datos fuente del Excel no son claves de identidad. Las uniones de personas o catálogos requieren resolución cuando son ambiguas.
+- Los IDs de entidades son `CHAR(36)` con juego de caracteres ASCII y collation binaria. `role_permissions` usa una clave primaria compuesta; `schema_migrations` es infraestructura interna.
+
+## Migraciones y motores
+
+- `schema_migrations` registra el nombre de archivo, SHA-256 y fecha de ejecución. Los archivos se ordenan lexicográficamente por el prefijo `YYYYMMDDNNNN`.
+- `php backend/bin/migrate.php status` consulta el estado y detecta migraciones pendientes, archivos aplicados modificados e historial desconocido. `php backend/bin/migrate.php migrate` aplica únicamente las pendientes.
+- El ejecutor rechaza cambios de checksum en migraciones aplicadas y no permite saltos en el orden. Las futuras migraciones deben ser nuevas; no se reescriben migraciones ejecutadas.
+- Las migraciones SQL actuales separan sentencias con `;`; para conservar el ejecutor sencillo, no incluyas punto y coma dentro de literales ni bloques procedurales.
+- La migración `202612020005` se aplicó en MySQL 8.4.3. Para que el `ALTER TABLE` sea compatible tanto con MySQL como con MariaDB, las columnas e índice se agregan en una sola sentencia sin `IF NOT EXISTS`; el registro de migración evita volver a ejecutarla después de aplicarse. Las inserciones de permisos usan `INSERT IGNORE`.
+- Las tablas se crean con `InnoDB`, `utf8mb4` y `utf8mb4_unicode_ci`. Los campos JSON conceptuales (`before_data`, `after_data`, parámetros/resúmenes) se guardan como texto para evitar tipos propietarios.
+- El entorno local inspeccionado tiene **MySQL Community Server 8.4.3**, no MariaDB, y no estaba iniciado al comprobarlo. PHP 8.3.37 tiene `PDO` y `pdo_mysql`. La versión MariaDB de NEUBOX aún no se conoce.
+- La migración usa sintaxis común a MySQL 8 y MariaDB (incluyendo `CHAR(36)`, `LONGTEXT`, fechas estándar y restricciones InnoDB); evita `JSON` nativo, collations exclusivas, funciones/columnas generadas y características específicas de MySQL. Debe validarse contra la versión exacta de MariaDB de producción antes de desplegar.
+- MySQL y MariaDB realizan commits implícitos en DDL. Por ello la creación de tablas no puede ser atómica en una sola transacción: cada sentencia DDL se ejecuta y el registro de migración se añade al final. Las migraciones compuestas solo por sentencias transaccionales sí se envuelven en una transacción. Si una ejecución DDL falla a mitad, se corrige la causa y se vuelve a ejecutar; las tablas usan `IF NOT EXISTS` para permitir completar una creación parcial.
+- La migración inicial precarga únicamente los tres roles documentados (Administrador, Coordinador y Consulta) con IDs estables. La migración `202612020002` agrega los permisos y relaciones incluidos en `SECURITY.md`; no crea usuarios. El primer Administrador se crea mediante el comando CLI descrito en `README.md`.
+- La migración `202612020003` agrega `users.auth_version`, que invalida sesiones tras cambios en estado, rol o contraseña.
+- La migración `202612020004` agrega `auth_login_attempts` para bloquear intentos repetidos sin almacenar nombres de usuario o IP en claro.
+
+El diagnóstico `GET /api/health/database` informa `backend`, `database` y `migrations_up_to_date`. Requiere el secreto `DIAGNOSTICS_TOKEN` en el encabezado `X-Diagnostics-Token`; respuestas y logs no exponen credenciales ni detalles internos.
+
+## Relaciones principales
+
+```text
+roles ──< users
+roles ──< role_permissions >── permissions
+
+monaguillos ──< monaguillo_services >── services
+monaguillos ──< availability
+
+attendance_session_types ──< attendance_sessions ──< attendance_records >── monaguillos
+attendance_mark_types ───────────────────────────────┘ (opcional hasta acordar semántica)
+
+evaluation_types ──< evaluation_templates ──< evaluation_template_versions
+                                                │
+                                                └──< evaluation_applications ──< evaluation_results >── monaguillos
+
+celebration_types ──< celebrations >── teams (opcional)
+                           │
+                           └──< celebration_assignments >── monaguillos
+                                      │
+                                      └── liturgical_roles
+
+import_batches ──< import_source_entries ──< registros de dominio importados
+users ──< audit_log
+users ──< sync_operations
+```
+
+La línea de catálogo `attendance_mark_types` no constituye una interpretación de los valores del Excel. No se crearán valores “presente”/“ausente” por defecto ni se enlazarán marcas antiguas hasta que se confirme su significado.
+
+## Tablas implementadas
+
+Los nombres son los usados en la migración inicial. Los campos `id` son UUID `CHAR(36)`; las tablas mutables tienen `created_at` y `updated_at`, salvo tablas de historial inmutable que usan su fecha de ocurrencia. Los catálogos referenciados usan `is_active`/`archived_at`, no borrado físico.
+
+### Usuarios y permisos
+
+| Tabla | Campos importantes y propósito |
+|---|---|
+| `users` | `id`, `username` único, `password_hash`, `role_id`, `is_active`, `auth_version`, `last_login_at`, `created_at`, `updated_at`. Máximo de cinco cuentas activas. La aplicación lo valida al crear/activar dentro de una operación serializada para evitar altas concurrentes que excedan el límite. `auth_version` cambia al modificar rol, estado o contraseña y al actualizar un hash obsoleto; toda sesión guarda la versión observada al autenticar. |
+| `roles` | `id`, `code` único, `name`, `is_active`. Datos iniciales: Administrador, Coordinador y Consulta. |
+| `permissions` | `id`, `code` único, `description`. Las migraciones `202612020002` y `202612020005` registran los permisos generales y específicos de expedientes descritos en [SECURITY.md](./SECURITY.md). |
+| `role_permissions` | `role_id`, `permission_id`; clave única compuesta. La migración de permisos asigna todos al Administrador; al Coordinador, permisos de lectura/gestión operativa y catálogos; a Consulta, solo lectura de expedientes, asistencia, evaluaciones y celebraciones. |
+| `auth_login_attempts` | `login_key` SHA-256 único del par usuario/IP, `failed_attempts`, `last_failed_at`, `locked_until`, `updated_at`. No guarda usuario ni dirección IP en claro. Tras cinco fallos bloquea el par 15 minutos; filas antiguas se eliminan gradualmente, sin Cron. |
+
+No hay registro público. El Administrador crea, desactiva y asigna cuentas. La política exacta por rol se especifica en [SECURITY.md](./SECURITY.md).
+
+Las sesiones se almacenan del lado del servidor de PHP. No se persisten contraseñas, tokens CSRF ni IDs de sesión en tablas de la aplicación.
+
+### Expedientes, servicios y disponibilidad
+
+| Tabla | Campos importantes y propósito |
+|---|---|
+| `monaguillos` | `id`, `full_name`, `first_name`, `last_name`, `birth_date` opcional, `entry_date`, `guardian_name` y `guardian_phone` opcionales, `notes`, `photo_key` y `photo_mime` opcionales, `display_name` opcional, `status`, `archived_at`, marcas de tiempo. `first_name`, `last_name` y los datos del expediente se agregaron por la migración `202612020005`; los nombres separados se usan para la búsqueda y ordenamiento, mientras `full_name` se mantiene por compatibilidad con relaciones existentes. No incluye domicilio, CURP ni documentos de identidad. |
+| `person_name_variants` | `id`, `monaguillo_id`, `name_as_recorded`, `source_entry_id` opcional, `confirmed_by`, `confirmed_at`. Solo para variantes/apodos cuya relación con la persona haya sido confirmada; una cadena sin resolver permanece como dato de importación pendiente. |
+| `services` | `id`, `name`, `description`, `is_active`, marcas de tiempo. Catálogo configurable de servicios/capacidades, sin valores codificados como lista cerrada. |
+| `monaguillo_services` | `id`, `monaguillo_id`, `service_id`, `valid_from`, `valid_to`, `status`, `source_entry_id` opcional, marcas de tiempo. Relación persona-servicio y vigencia, si esa interpretación se valida. |
+| `availability` | `id`, `monaguillo_id`, `weekday`, `start_time`, `end_time`, `valid_from`, `valid_to`, `is_active`, `source_entry_id` opcional, marcas de tiempo. `weekday` se almacena como entero ISO (1=lunes a 7=domingo); no cargar los datos de REGISTRO aquí hasta confirmar su semántica. |
+
+Las fechas de **INICIO/TERMINO** de REGISTRO no se asignarán a `valid_from/valid_to` hasta que la coordinación confirme qué periodo representan. Si tienen un significado distinto, se deberá modelar ese significado, no reutilizar esos campos por conveniencia.
+
+### Asistencia
+
+| Tabla | Campos importantes y propósito |
+|---|---|
+| `attendance_session_types` | `id`, `name`, `is_active`, marcas de tiempo. Tipos agregables desde la aplicación (dominical, entre semana y sabatino son ejemplos). |
+| `attendance_sessions` | `id`, `session_type_id`, `session_date`, `start_time` opcional, `title`/`notes`, `created_by`, `version`, marcas de tiempo, `archived_at` opcional. Una sesión concreta. |
+| `attendance_mark_types` | `id`, `name`, `is_active`, `description`, marcas de tiempo. Catálogo configurable; solo se poblará cuando se definan marcas válidas. |
+| `attendance_records` | `id`, `session_id`, `monaguillo_id`, `mark_type_id` nullable, `raw_value` nullable, `source_entry_id` opcional, `version`, marcas de tiempo. Una marca por persona/sesión; restricción única propuesta `(session_id, monaguillo_id)`. `raw_value` conserva un dato aún no interpretado, no significa estado. |
+
+Las celdas vacías no se convierten en registros de ausencia. Las correcciones de una marca ya registrada deben quedar auditadas. La unicidad de una persona por sesión debe confirmarse si se requiere permitir varios registros/horarios en una misma sesión.
+
+### Evaluaciones
+
+| Tabla | Campos importantes y propósito |
+|---|---|
+| `evaluation_types` | `id`, `name`, `description`, `is_active`, marcas de tiempo. Clasificación configurable. |
+| `evaluation_templates` | `id`, `evaluation_type_id`, `name`, `is_active`, marcas de tiempo. Identidad estable de una plantilla reutilizable. |
+| `evaluation_template_versions` | `id`, `template_id`, `version_number`, `questions_possible`, `max_score`, `scoring_method`/parámetros declarativos, `created_at`. Versión inmutable al ser utilizada; cambios posteriores crean versión nueva. No ejecutar fórmulas arbitrarias almacenadas como código. |
+| `evaluation_applications` | `id`, `template_version_id`, `application_date`, `title`/`notes`, `created_by`, `created_at`, `updated_at`, `archived_at` opcional. Aplicación concreta de una versión; una versión se puede volver a usar en distintas aplicaciones. |
+| `evaluation_results` | `id`, `application_id`, `monaguillo_id`, `questions_possible`, `correct_count` decimal, `score` decimal, `source_entry_id` opcional, `version`, marcas de tiempo. Clave única propuesta `(application_id, monaguillo_id)`; nuevos intentos se registran en otra aplicación. |
+
+Los resultados enlazan a la versión exacta usada, no a una plantilla mutable. Así, actualizar la plantilla no cambia la escala ni la definición histórica del resultado. Los detalles por pregunta no se incluyen en el alcance inicial porque el Excel no aporta preguntas; se pueden añadir si se confirma ese requisito.
+
+### Celebraciones, equipos, funciones y asignaciones
+
+| Tabla | Campos importantes y propósito |
+|---|---|
+| `celebration_types` | `id`, `name`, `description`, `is_active`, marcas de tiempo. Catálogo configurable de tipos de celebración. |
+| `teams` | `id`, `name`, `description`, `is_active`, marcas de tiempo. Catálogo opcional para conceptos como ordinario/solemne, pendiente de validación. |
+| `celebrations` | `id`, `celebration_type_id`, `team_id` nullable, `title`, `event_date`, `start_time`, `end_time` nullable, `officiant_name` opcional como texto literal del campo PADRE, `notes`, `status`, `version`, `source_entry_id` opcional, marcas de tiempo, `archived_at`. Una instancia concreta; fechas iguales no implican duplicidad. No se presupone que PADRE sea un catálogo de personas ni un cargo del sistema. |
+| `liturgical_roles` | `id`, `name`, `description`, `is_active`, marcas de tiempo. Catálogo configurable de funciones para asignaciones; no se fuerza su equivalencia con `services`. |
+| `celebration_assignments` | `id`, `celebration_id`, `monaguillo_id`, `liturgical_role_id`, `start_time`/`end_time` opcionales, `notes`, `source_entry_id` opcional, `version`, marcas de tiempo, `archived_at`. Enlaza personas, evento y función. |
+
+Se mantienen separados `services` (capacidad/servicio del expediente, si se confirma) y `liturgical_roles` (función en una asignación histórica). Si la coordinación determina que comparten catálogo, puede usarse una sola clasificación configurable; no se deduce esa equivalencia del Excel.
+
+Las fechas de ROLL sin año se conservan como texto de origen hasta aclararlas. Para fechas futuras del sistema, se usa fecha y hora local de la celebración; la zona horaria de la coordinación debe configurarse antes de conversiones UTC.
+
+### Auditoría, importación y sincronización
+
+| Tabla | Campos importantes y propósito |
+|---|---|
+| `audit_log` | `id`, `actor_user_id` nullable, `action`, `entity_type`, `entity_id`, `occurred_at`, `before_data`/`after_data` mínimos y redactados cuando corresponda. Inmutable y sin guardar contraseñas, tokens ni datos innecesarios. `entity_type` + `entity_id` no tiene FK polimórfica; se conserva como referencia de auditoría, mientras `actor_user_id` sí referencia a `users`. |
+| `import_batches` | `id`, `file_name`, `file_sha256`, `started_by`, `status`, `created_at`, `updated_at`, `completed_at`, resumen. Una versión exacta de fuente por lote. |
+| `import_source_entries` | `id`, `batch_id`, `sheet_name` exacto, `cell_reference`, `source_column`, `raw_value`, `raw_formula`, `number_format`, `proposed_value`, `review_status`, `reviewed_by`, `reviewed_at`, `decision_notes`, marcas de tiempo. Retiene trazabilidad incluso si la fila queda sin vincular. Los registros de dominio importados pueden referenciarla mediante `source_entry_id` nullable. |
+| `sync_operations` | UUID de operación único, `user_id`, `payload_hash`, `received_at`, `processed_at`, `status`/`result_code`, `updated_at`. Recibo idempotente para no aplicar dos veces la misma operación; no hace falta guardar una segunda copia indefinida del payload sensible. |
+
+La cola de cambios no sincronizados vive en IndexedDB; MariaDB conserva el recibo/resultado de operaciones ya recibidas. Las filas editables que participen en sincronización usan `version` entera para control optimista. El servidor rechaza la repetición del UUID con contenido diferente y devuelve conflicto si la versión esperada no coincide.
+
+## Claves, restricciones e índices
+
+- UUID estable en todas las entidades públicas/offline; `id` único y no reutilizable. La elección de `CHAR(36)` mantiene la implementación portable en MariaDB y usable desde navegador/PHP; confirmar impacto de índices con la versión real y el volumen previsto.
+- La relación `role_permissions` se identifica por el par `(role_id, permission_id)` y no tiene ID independiente. `schema_migrations` usa el nombre de migración como clave técnica.
+- `username` único; `role_permissions` único por par; resultados únicos por aplicación/persona; marcas únicas por sesión/persona, sujeto a la decisión sobre múltiples marcas.
+- Claves foráneas con `ON DELETE RESTRICT` para expedientes, evaluaciones, celebraciones, sesiones y asignaciones históricas. Usar baja lógica (`is_active`, `archived_at`, `status`) para usuarios y catálogos referenciados.
+- No borrar una versión de evaluación usada. Archivar catálogos, no eliminar opciones históricas.
+- Índices por claves foráneas y consultas de historial: fecha de sesión/celebración/aplicación, persona-fecha y tipo-fecha. Añadir índices adicionales solo cuando consultas reales lo justifiquen.
+- Los registros mutables tienen `created_at`, `updated_at` y, si son editables offline, `version`. Las entradas de auditoría son append-only con `occurred_at`; no se actualizan.
+- Toda escritura que actualiza un resultado y su auditoría, o procesa una operación sincronizada y su recibo, se ejecuta en una transacción.
+
+## Decisiones que requieren confirmación
+
+1. Significado de INICIO/TERMINO, disponibilidad y servicios del registro.
+2. Semántica de cada valor/espacio de asistencia y si se permite más de una marca por persona/sesión.
+3. Identidad de alias y nombres cortos antes de asociar referencias.
+4. Semántica de credencia, servicios y roles; si los catálogos deben estar separados o compartir clasificación.
+5. Escalas, reglas de puntuación y detalles que forman una versión de plantilla de evaluación.
+6. Zona horaria de la coordinación y versión de MariaDB de NEUBOX.
+7. Datos personales exactos que necesita el expediente; no agregar datos sensibles no requeridos.
+8. Versión y collation de MariaDB en NEUBOX. La compatibilidad se diseñó con sintaxis común y necesita validación en esa versión antes de producción.
+
+La migración inicial no resuelve las ambigüedades de importación ni carga datos del Excel. Los campos de marcas de asistencia y disponibilidad se han preparado sin inferir valores personales o semánticas no confirmadas.
+
+## Expedientes implementados
+
+El módulo registra manualmente monaguillos y no importa ni completa datos desde Excel. Los listados muestran nombre, estado, fecha de ingreso y marcas de tiempo; la búsqueda se aplica a `full_name`. Los datos de tutor solo se devuelven en el expediente individual cuando el usuario tiene `monaguillos.read_contact`. Las fechas se reciben como `YYYY-MM-DD`; no se infiere una fecha de nacimiento ni de ingreso.
+
+Las fotografías son opcionales. La base guarda solo una clave UUID y el MIME validado; el archivo se guarda fuera del webroot, en `backend/storage/monaguillos`, con nombre generado por el servidor. Se aceptan JPG, PNG y WebP de hasta 2 MB y 6000 px por lado. La lectura requiere `monaguillos.read_photo`; cargar o quitar requiere `monaguillos.update`. El despliegue debe mantener esa carpeta privada y escribible por PHP, y debe respaldar tanto la base como los archivos para conservar referencias válidas.
+
+Los cambios de creación, edición, estado y fotografía generan entradas en `audit_log`; los valores de contacto y observaciones no se copian al registro de auditoría. Los expedientes no se eliminan físicamente: las bajas se representan con `status`.
