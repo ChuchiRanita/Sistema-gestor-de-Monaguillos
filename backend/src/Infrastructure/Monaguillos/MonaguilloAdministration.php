@@ -133,6 +133,7 @@ final class MonaguilloAdministration
                 'status' => 'active',
             ]);
 
+            $this->createParticipationPeriod($actorId, $id, $profile['entryDate'], true);
             $this->writeAudit(
                 $actorId,
                 $id,
@@ -208,6 +209,15 @@ final class MonaguilloAdministration
                 'notes' => $changes['notes'],
             ]);
 
+            if (in_array('entryDate', $changedFields, true)) {
+                $this->updateInitialParticipationStart(
+                    $actorId,
+                    $id,
+                    $changes['entryDate'],
+                    $current['status'] === 'active',
+                );
+            }
+
             $this->writeAudit(
                 $actorId,
                 $id,
@@ -218,28 +228,71 @@ final class MonaguilloAdministration
         });
     }
 
-    public function setActive(string $actorId, string $id, bool $isActive): void
-    {
+    public function setActive(
+        string $actorId,
+        string $id,
+        bool $isActive,
+        ?string $effectiveDate = null,
+    ): void {
         $this->assertUuid($id);
         $nextStatus = $isActive ? 'active' : 'inactive';
+        $effectiveDate = $this->requiredDate(
+            $effectiveDate ?? date('Y-m-d'),
+            $isActive ? 'La fecha de reingreso' : 'La fecha efectiva de baja',
+        );
+        if ($effectiveDate > date('Y-m-d')) {
+            throw new ApiException('La fecha efectiva no puede ser futura.', 422);
+        }
 
-        $this->transaction(function () use ($actorId, $id, $isActive, $nextStatus): void {
+        $this->transaction(function () use (
+            $actorId,
+            $id,
+            $isActive,
+            $nextStatus,
+            $effectiveDate,
+        ): void {
             $current = $this->findRow($id, true);
 
             if ($current['status'] === $nextStatus) {
                 return;
             }
 
+            if ($isActive) {
+                $this->startParticipationPeriod($actorId, $id, $effectiveDate);
+            } else {
+                $this->endParticipationPeriod($actorId, $id, $effectiveDate);
+            }
+
             $statement = $this->connection->prepare(
                 'UPDATE monaguillos SET status = :status WHERE id = :id',
             );
             $statement->execute(['id' => $id, 'status' => $nextStatus]);
+            if (!$isActive) {
+                $closeSchedules = $this->connection->prepare(
+                    'UPDATE monaguillo_services SET '
+                    . 'valid_to = CASE WHEN valid_from <= :effective_date_for_validity '
+                    . 'AND (valid_to IS NULL OR valid_to > :effective_date_for_end) '
+                    . 'THEN :effective_date_value ELSE valid_to END, '
+                    . 'status = \'inactive\', updated_by = :updated_by '
+                    . 'WHERE monaguillo_id = :monaguillo_id AND status = \'active\' '
+                    . 'AND period_id IS NOT NULL '
+                    . 'AND (valid_to IS NULL OR valid_to >= :effective_date_for_filter)',
+                );
+                $closeSchedules->execute([
+                    'effective_date_for_validity' => $effectiveDate,
+                    'effective_date_for_end' => $effectiveDate,
+                    'effective_date_for_filter' => $effectiveDate,
+                    'effective_date_value' => $effectiveDate,
+                    'updated_by' => $actorId,
+                    'monaguillo_id' => $id,
+                ]);
+            }
             $this->writeAudit(
                 $actorId,
                 $id,
                 $isActive ? 'activated' : 'deactivated',
                 ['isActive' => !$isActive],
-                ['isActive' => $isActive],
+                ['isActive' => $isActive, 'effectiveDate' => $effectiveDate],
             );
         });
     }
@@ -348,6 +401,197 @@ final class MonaguilloAdministration
         return $photo;
     }
 
+    private function createParticipationPeriod(
+        string $actorId,
+        string $monaguilloId,
+        string $startDate,
+        bool $isCurrent,
+        ?string $endDate = null,
+    ): void {
+        $statement = $this->connection->prepare(
+            'INSERT INTO monaguillo_participation_periods '
+            . '(id, monaguillo_id, start_date, end_date, current_period_key, created_by, updated_by) '
+            . 'VALUES (:id, :monaguillo_id, :start_date, :end_date, :current_key, :created_by, :updated_by)',
+        );
+        $statement->execute([
+            'id' => Uuid::v4(),
+            'monaguillo_id' => $monaguilloId,
+            'start_date' => $startDate,
+            'end_date' => $endDate,
+            'current_key' => $isCurrent ? 1 : null,
+            'created_by' => $actorId,
+            'updated_by' => $actorId,
+        ]);
+    }
+
+    private function updateInitialParticipationStart(
+        string $actorId,
+        string $monaguilloId,
+        string $startDate,
+        bool $isActive,
+    ): void {
+        $firstPeriod = $this->connection->prepare(
+            'SELECT id, start_date, end_date FROM monaguillo_participation_periods '
+            . 'WHERE monaguillo_id = :monaguillo_id '
+            . 'ORDER BY start_date ASC, created_at ASC LIMIT 1 FOR UPDATE',
+        );
+        $firstPeriod->execute(['monaguillo_id' => $monaguilloId]);
+        $row = $firstPeriod->fetch();
+        if ($row === false) {
+            $this->createParticipationPeriod($actorId, $monaguilloId, $startDate, $isActive);
+            return;
+        }
+
+        if ($row['end_date'] !== null && $startDate > (string) $row['end_date']) {
+            throw new ApiException(
+                'La fecha de ingreso inicial no puede quedar después del fin del periodo histórico.',
+                422,
+            );
+        }
+
+        $nextPeriod = $this->connection->prepare(
+            'SELECT start_date FROM monaguillo_participation_periods '
+            . 'WHERE monaguillo_id = :monaguillo_id AND id <> :id AND start_date > :current_start '
+            . 'ORDER BY start_date ASC LIMIT 1',
+        );
+        $nextPeriod->execute([
+            'monaguillo_id' => $monaguilloId,
+            'id' => $row['id'],
+            'current_start' => $row['start_date'],
+        ]);
+        $nextStart = $nextPeriod->fetchColumn();
+        if ($nextStart !== false && $startDate >= (string) $nextStart) {
+            throw new ApiException(
+                'La fecha de ingreso inicial debe ser anterior a los periodos posteriores.',
+                422,
+            );
+        }
+
+        $update = $this->connection->prepare(
+            'UPDATE monaguillo_participation_periods '
+            . 'SET start_date = :start_date, updated_by = :updated_by WHERE id = :id',
+        );
+        $update->execute([
+            'id' => $row['id'],
+            'start_date' => $startDate,
+            'updated_by' => $actorId,
+        ]);
+    }
+
+    private function startParticipationPeriod(
+        string $actorId,
+        string $monaguilloId,
+        string $effectiveDate,
+    ): void {
+        $latest = $this->connection->prepare(
+            'SELECT start_date, end_date FROM monaguillo_participation_periods '
+            . 'WHERE monaguillo_id = :monaguillo_id '
+            . 'ORDER BY start_date DESC, created_at DESC LIMIT 1 FOR UPDATE',
+        );
+        $latest->execute(['monaguillo_id' => $monaguilloId]);
+        $row = $latest->fetch();
+        if ($row !== false) {
+            if ($effectiveDate <= (string) $row['start_date']) {
+                throw new ApiException(
+                    'La fecha de reingreso debe ser posterior al inicio del periodo anterior.',
+                    422,
+                );
+            }
+            if ($row['end_date'] !== null && $effectiveDate <= (string) $row['end_date']) {
+                throw new ApiException(
+                    'La fecha de reingreso debe ser posterior a la baja anterior.',
+                    422,
+                );
+            }
+        }
+
+        $this->createParticipationPeriod($actorId, $monaguilloId, $effectiveDate, true);
+    }
+
+    private function endParticipationPeriod(
+        string $actorId,
+        string $monaguilloId,
+        string $effectiveDate,
+    ): void {
+        $current = $this->connection->prepare(
+            'SELECT id, start_date FROM monaguillo_participation_periods '
+            . 'WHERE monaguillo_id = :monaguillo_id AND current_period_key = 1 '
+            . 'LIMIT 1 FOR UPDATE',
+        );
+        $current->execute(['monaguillo_id' => $monaguilloId]);
+        $row = $current->fetch();
+
+        if ($row === false) {
+            $profile = $this->connection->prepare(
+                'SELECT entry_date FROM monaguillos WHERE id = :id',
+            );
+            $profile->execute(['id' => $monaguilloId]);
+            $entryDate = $profile->fetchColumn();
+            if (!is_string($entryDate) || $entryDate === '') {
+                throw new ApiException(
+                    'Registra la fecha de ingreso antes de registrar la baja.',
+                    422,
+                );
+            }
+            if ($effectiveDate < $entryDate) {
+                throw new ApiException('La fecha de baja no puede ser anterior al ingreso.', 422);
+            }
+            $this->createParticipationPeriod(
+                $actorId,
+                $monaguilloId,
+                $entryDate,
+                false,
+                $effectiveDate,
+            );
+            return;
+        }
+
+        if ($effectiveDate < (string) $row['start_date']) {
+            throw new ApiException('La fecha de baja no puede ser anterior al inicio del periodo.', 422);
+        }
+
+        $update = $this->connection->prepare(
+            'UPDATE monaguillo_participation_periods '
+            . 'SET end_date = :end_date, current_period_key = NULL, updated_by = :updated_by '
+            . 'WHERE id = :id',
+        );
+        $update->execute([
+            'id' => $row['id'],
+            'end_date' => $effectiveDate,
+            'updated_by' => $actorId,
+        ]);
+    }
+
+    /**
+     * @return list<array{id: string, startDate: string, endDate: ?string, state: 'current'|'upcoming'|'closed'|'end_unknown'}>
+     */
+    private function listParticipationPeriods(string $monaguilloId): array
+    {
+        $statement = $this->connection->prepare(
+            'SELECT id, start_date, end_date, current_period_key '
+            . 'FROM monaguillo_participation_periods '
+            . 'WHERE monaguillo_id = :monaguillo_id '
+            . 'ORDER BY start_date DESC, created_at DESC, id DESC',
+        );
+        $statement->execute(['monaguillo_id' => $monaguilloId]);
+        $today = date('Y-m-d');
+
+        return array_map(static function (array $row) use ($today): array {
+            $startDate = (string) $row['start_date'];
+            $endDate = $row['end_date'] === null ? null : (string) $row['end_date'];
+            $state = (int) $row['current_period_key'] === 1
+                ? ($startDate > $today ? 'upcoming' : 'current')
+                : ($endDate === null ? 'end_unknown' : 'closed');
+
+            return [
+                'id' => (string) $row['id'],
+                'startDate' => $startDate,
+                'endDate' => $endDate,
+                'state' => $state,
+            ];
+        }, $statement->fetchAll());
+    }
+
     /**
      * @return array<string, mixed>
      */
@@ -401,6 +645,7 @@ final class MonaguilloAdministration
         bool $includeContact,
         bool $includePhoto,
     ): array {
+        $participationPeriods = $this->listParticipationPeriods((string) $row['id']);
         $profile = [
             'id' => (string) $row['id'],
             'firstName' => $row['first_name'] === null
@@ -412,6 +657,7 @@ final class MonaguilloAdministration
             'entryDate' => $row['entry_date'],
             'isActive' => $row['status'] === 'active',
             'notes' => $row['notes'],
+            'participationPeriods' => $participationPeriods,
             'photoUrl' => $includePhoto && $row['photo_key'] !== null
                 ? '/api/monaguillos/' . rawurlencode((string) $row['id']) . '/photo'
                 : null,

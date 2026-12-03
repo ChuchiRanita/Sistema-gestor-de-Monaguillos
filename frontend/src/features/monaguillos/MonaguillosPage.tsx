@@ -4,6 +4,7 @@ import {
   ApiError,
   createMonaguillo,
   getAttendanceHistory,
+  getMassScheduleHistory,
   getMonaguillo,
   listMonaguillos,
   removeMonaguilloPhoto,
@@ -16,9 +17,11 @@ import type {
   MonaguilloProfile,
   MonaguilloRecord,
   AttendanceHistoryItem,
+  MassScheduleHistoryPeriod,
   SessionUser,
 } from '../../services/api'
 import EvaluationHistory from '../evaluations/EvaluationHistory'
+import CelebrationHistory from '../celebrations/CelebrationHistory'
 import './MonaguillosPage.css'
 
 const PAGE_SIZE = 25
@@ -238,8 +241,29 @@ export default function MonaguillosPage({
   async function handleStatusChange(monaguillo: MonaguilloProfile) {
     const nextStatus = !monaguillo.isActive
     const action = nextStatus ? 'activar' : 'desactivar'
+    const now = new Date()
+    const today = [
+      now.getFullYear(),
+      String(now.getMonth() + 1).padStart(2, '0'),
+      String(now.getDate()).padStart(2, '0'),
+    ].join('-')
 
-    if (!window.confirm(`¿Confirmas que deseas ${action} este expediente?`)) {
+    const effectiveDate = window.prompt(
+      `Fecha efectiva para ${action} el expediente (AAAA-MM-DD):`,
+      today,
+    )
+    if (effectiveDate === null) {
+      return
+    }
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(effectiveDate)) {
+      setMutationError('La fecha efectiva debe tener el formato AAAA-MM-DD.')
+      return
+    }
+    if (
+      !window.confirm(
+        `¿Confirmas que deseas ${action} este expediente con fecha ${effectiveDate}?`,
+      )
+    ) {
       return
     }
 
@@ -248,7 +272,12 @@ export default function MonaguillosPage({
     setNotice('')
 
     try {
-      const updated = await setMonaguilloActive(monaguillo.id, nextStatus, csrfToken)
+      const updated = await setMonaguilloActive(
+        monaguillo.id,
+        nextStatus,
+        effectiveDate,
+        csrfToken,
+      )
       setProfile(updated)
       setListRevision((current) => current + 1)
       setNotice(nextStatus ? 'El expediente fue activado.' : 'El expediente fue desactivado.')
@@ -369,6 +398,8 @@ export default function MonaguillosPage({
           canReadEvaluationObservations={user.permissions.includes(
             'evaluations.read_observations',
           )}
+          canReadCelebrationHistory={user.permissions.includes('celebrations.read_history')}
+          canReadMassSchedules={user.permissions.includes('mass_schedules.read')}
           onSessionExpired={onSessionExpired}
           busy={busy}
           onBack={showList}
@@ -823,6 +854,8 @@ function MonaguilloDetails({
   canReadAttendanceObservations,
   canReadEvaluations,
   canReadEvaluationObservations,
+  canReadCelebrationHistory,
+  canReadMassSchedules,
   onSessionExpired,
   busy,
   onBack,
@@ -838,6 +871,8 @@ function MonaguilloDetails({
   canReadAttendanceObservations: boolean
   canReadEvaluations: boolean
   canReadEvaluationObservations: boolean
+  canReadCelebrationHistory: boolean
+  canReadMassSchedules: boolean
   onSessionExpired: () => void
   busy: boolean
   onBack: () => void
@@ -962,6 +997,47 @@ function MonaguilloDetails({
           </section>
         )}
       </div>
+      <section
+        className="monaguillo-profile-card participation-history"
+        aria-labelledby="participation-history-title"
+      >
+        <div className="form-section-heading">
+          <p className="card-label">TRAYECTORIA</p>
+          <h2 id="participation-history-title">Periodos de participación</h2>
+        </div>
+        {monaguillo.participationPeriods.length === 0 ? (
+          <p className="profile-notes">No hay periodos de participación registrados.</p>
+        ) : (
+          <ol className="participation-period-list">
+            {monaguillo.participationPeriods.map((period) => (
+              <li key={period.id}>
+                <strong>
+                  {period.state === 'current'
+                    ? 'Periodo vigente'
+                    : period.state === 'upcoming'
+                      ? 'Periodo programado'
+                      : 'Periodo anterior'}
+                </strong>
+                <span>Ingreso: {formatDate(period.startDate)}</span>
+                <span>
+                  Baja:{' '}
+                  {period.endDate
+                    ? formatDate(period.endDate)
+                    : period.state === 'end_unknown'
+                      ? 'No registrada'
+                      : 'Sin fecha de término'}
+                </span>
+              </li>
+            ))}
+          </ol>
+        )}
+      </section>
+      {canReadMassSchedules && (
+        <MassScheduleHistory
+          monaguilloId={monaguillo.id}
+          onSessionExpired={onSessionExpired}
+        />
+      )}
       {canReadAttendance && (
         <AttendanceHistory
           monaguilloId={monaguillo.id}
@@ -976,7 +1052,98 @@ function MonaguilloDetails({
           onSessionExpired={onSessionExpired}
         />
       )}
+      {canReadCelebrationHistory && (
+        <CelebrationHistory
+          monaguilloId={monaguillo.id}
+          onSessionExpired={onSessionExpired}
+        />
+      )}
     </>
+  )
+}
+
+function MassScheduleHistory({
+  monaguilloId,
+  onSessionExpired,
+}: {
+  monaguilloId: string
+  onSessionExpired: () => void
+}) {
+  const [periods, setPeriods] = useState<MassScheduleHistoryPeriod[]>([])
+  const [loading, setLoading] = useState(true)
+  const [error, setError] = useState('')
+
+  useEffect(() => {
+    const controller = new AbortController()
+    getMassScheduleHistory(monaguilloId, controller.signal)
+      .then(setPeriods)
+      .catch((historyError: unknown) => {
+        if (controller.signal.aborted) {
+          return
+        }
+        if (historyError instanceof ApiError && historyError.status === 401) {
+          onSessionExpired()
+        } else {
+          setError(errorMessage(historyError))
+        }
+      })
+      .finally(() => {
+        if (!controller.signal.aborted) {
+          setLoading(false)
+        }
+      })
+
+    return () => controller.abort()
+  }, [monaguilloId, onSessionExpired])
+
+  return (
+    <section className="monaguillo-profile-card mass-schedule-history" aria-labelledby="mass-schedule-history-title">
+      <div className="form-section-heading">
+        <p className="card-label">HORARIOS HABITUALES</p>
+        <h2 id="mass-schedule-history-title">Horarios de misa</h2>
+      </div>
+      {loading ? (
+        <p role="status">Cargando horarios…</p>
+      ) : error ? (
+        <p className="form-error" role="alert">{error}</p>
+      ) : periods.length === 0 ? (
+        <p className="profile-notes">Sin horario registrado.</p>
+      ) : (
+        <ol className="mass-schedule-period-list">
+          {periods.map((period) => (
+            <li key={period.id}>
+              <div className="mass-schedule-period-heading">
+                <strong>
+                  {period.state === 'current'
+                    ? 'Horario vigente'
+                    : period.state === 'upcoming'
+                      ? 'Horario programado'
+                      : 'Horario anterior'}
+                </strong>
+                <span>
+                  {formatDate(period.validFrom)} – {period.validTo ? formatDate(period.validTo) : 'Sin fecha de término'}
+                </span>
+              </div>
+              <ul>
+                {period.schedules.map((schedule) => (
+                  <li key={schedule.id}>
+                    {schedule.serviceName} · {weekdayName(schedule.weekday)} · {schedule.serviceTime}
+                    {schedule.status !== 'active' ? ' · Inactivo' : ''}
+                  </li>
+                ))}
+              </ul>
+            </li>
+          ))}
+        </ol>
+      )}
+    </section>
+  )
+}
+
+function weekdayName(weekday: number): string {
+  return (
+    ['', 'Lunes', 'Martes', 'Miércoles', 'Jueves', 'Viernes', 'Sábado', 'Domingo'][weekday] ??
+    'Día no válido'
   )
 }
 

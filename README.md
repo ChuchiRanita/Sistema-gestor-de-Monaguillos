@@ -1,6 +1,6 @@
 # Coordinación de monaguillos
 
-Aplicación web administrativa para la coordinación de monaguillos. Incluye frontend React/TypeScript, API REST en PHP con PDO, migraciones SQL, autenticación por sesión, administración básica de usuarios, expedientes, asistencias y evaluaciones configurables. Celebraciones, PWA instalable y sincronización offline siguen pendientes.
+Aplicación web administrativa para la coordinación de monaguillos. Incluye frontend React/TypeScript, API REST en PHP con PDO, migraciones SQL, autenticación por sesión, administración básica de usuarios, expedientes, horarios habituales de misa por periodos, asistencias, evaluaciones configurables y celebraciones con asignaciones. La PWA instalable y la sincronización offline siguen pendientes.
 
 ## Requisitos locales
 
@@ -66,6 +66,8 @@ La migración `202612020005_add_monaguillo_profiles.sql` agrega campos de expedi
 La migración `202612020006_expand_attendance_workflow.sql` extiende las tablas de asistencia existentes: añade estados de sesión, códigos estables para las marcas, observaciones y responsables de registro, e introduce permisos específicos. Ejecuta las migraciones solo después de respaldar la base local. Al crear una sesión, los monaguillos activos se agregan como **Pendiente**; las personas incorporadas después requieren una acción explícita. Los estados finales para el porcentaje son Presente, Ausente y Justificado; Pendiente y Sin clasificar se excluyen.
 
 La migración `202612020007_expand_evaluation_workflow.sql` amplía las tablas de evaluaciones ya existentes con snapshots versionados de plantillas, respuestas por criterio, cierre de aplicaciones, observaciones protegidas y permisos granulares. No importa datos del Excel. Haz respaldo antes de aplicar esta migración.
+
+La migración `202612030001_expand_celebration_assignments.sql` amplía las estructuras existentes de celebraciones y asignaciones: conserva snapshots de tipos, roles y nombres, define cupos por rol y agrega titular/suplente, responsables y permisos granulares. Las asignaciones se retiran lógicamente y no se borran físicamente. No importa datos del Excel.
 
 Las migraciones se validaron localmente contra MySQL 8.4.3; la compatibilidad con la versión de MariaDB de NEUBOX todavía debe comprobarse antes del despliegue. MySQL y MariaDB hacen commits implícitos en DDL, así que una migración de creación de tablas no puede ser atómica en una sola transacción.
 
@@ -160,6 +162,15 @@ No existe borrado físico desde la interfaz, para conservar el expediente y sus 
 5. Edita una plantilla para crear una nueva versión y abre una aplicación anterior: debe conservar los criterios y nombres anteriores. Cierra la aplicación y comprueba que impide cambios; reabre con `evaluations.close`.
 6. Revisa filtros, estadísticas por versión e historial dentro del expediente. Consulta puede leer resultados, pero no texto cualitativo u observaciones individuales.
 
+## Probar celebraciones manualmente
+
+1. Confirma que `202612030001_expand_celebration_assignments.sql` esté aplicada con `php backend\bin\migrate.php status`.
+2. Usa una cuenta Administrador o Coordinador y crea tipos de celebración y roles desde **Celebraciones**. Ambos catálogos se pueden desactivar sin alterar asignaciones históricas.
+3. Programa celebraciones, incluso varias en la misma fecha, y define los cupos requeridos para cada rol. Solo se pueden asignar monaguillos activos.
+4. Asigna titulares y, cuando corresponda, suplentes. Si una persona ya ocupa otro puesto, incluso del mismo rol, la interfaz pide confirmación explícita. No se permite que sea titular y suplente del mismo puesto. Los cupos vacantes cuentan titulares requeridos aún no asignados; suplentes no los ocupan.
+5. Comprueba sustituciones, el detalle de la celebración y el historial de cada expediente. Marca una celebración como completada o cancelada; las asignaciones no se borran físicamente.
+6. La cuenta Consulta puede leer celebraciones e historial, pero no crear ni modificar catálogos, eventos o asignaciones.
+
 ## Estructura actual
 
 ```text
@@ -168,8 +179,10 @@ frontend/
   src/
     app/                  # sesión, login, navegación y páginas
     features/monaguillos/ # lista, detalle, historial y formulario de expedientes
+    features/mass-schedules/ # horarios habituales, periodos y catálogo de tipos litúrgicos
     features/attendance/  # sesiones configurables, marcas, historial y estadísticas
     features/evaluations/ # tipos, plantillas versionadas, aplicaciones e historial
+    features/celebrations/ # agenda, catálogos, cupos, asignaciones e historial
     services/             # cliente tipado para la API
 backend/
   bin/                    # creación de base, administrador inicial y migraciones
@@ -182,6 +195,8 @@ backend/
     Infrastructure/Users/ # administración de cuentas
     Infrastructure/Monaguillos/ # expedientes y almacenamiento privado de fotografías
     Infrastructure/Evaluations/ # validación, snapshots, resultados e informes
+    Infrastructure/Celebrations/ # catálogos, eventos, cupos, asignaciones e historial
+    Infrastructure/MassSchedules/ # tipos litúrgicos y periodos de horarios habituales
     Security/              # sesiones, CSRF y permisos
     bootstrap.php
     routes.php            # declaración de rutas
@@ -214,7 +229,7 @@ El directorio `database/migrations/` contiene el esquema versionado; las migraci
 | `GET` | `/api/monaguillos/{id}` | Consulta expediente; datos del tutor requieren `monaguillos.read_contact`. |
 | `POST` | `/api/monaguillos` | Registra expediente; requiere `monaguillos.create` y CSRF. |
 | `PATCH` | `/api/monaguillos/{id}` | Edita expediente; requiere `monaguillos.update` y CSRF. |
-| `PATCH` | `/api/monaguillos/{id}/status` | Activa/desactiva; requiere `monaguillos.manage_status` y CSRF. |
+| `PATCH` | `/api/monaguillos/{id}/status` | Activa/desactiva con fecha efectiva; requiere `monaguillos.manage_status` y CSRF. |
 | `GET` | `/api/monaguillos/{id}/photo` | Lee fotografía privada; requiere `monaguillos.read_photo`. |
 | `POST` | `/api/monaguillos/{id}/photo` | Sube fotografía; requiere `monaguillos.update` y CSRF. |
 | `DELETE` | `/api/monaguillos/{id}/photo` | Retira fotografía; requiere `monaguillos.update` y CSRF. |
@@ -242,5 +257,26 @@ El directorio `database/migrations/` contiene el esquema versionado; las migraci
 | `PATCH` | `/api/evaluations/applications/{id}/participants/{monaguilloId}/result` | Registra respuestas validadas y auditoría de responsable. |
 | `GET` | `/api/evaluations/monaguillos/{monaguilloId}/history` | Consulta historial filtrado; requiere permisos de evaluaciones y expedientes. |
 | `GET` | `/api/evaluations/statistics` | Consulta resultados y tendencias separados por versión. |
+| `GET` | `/api/celebrations/types` | Lista tipos; requiere `celebrations.read`. |
+| `POST` / `PATCH` | `/api/celebrations/types[/{id}]` | Crea o edita tipos; requiere `celebrations.manage_types` y CSRF. |
+| `GET` | `/api/celebrations/roles` | Lista roles litúrgicos; requiere `celebrations.read`. |
+| `POST` / `PATCH` | `/api/celebrations/roles[/{id}]` | Crea o edita roles; requiere `celebrations.manage_roles` y CSRF. |
+| `GET` | `/api/celebrations` | Lista y filtra celebraciones por texto, fecha, tipo y estado; requiere `celebrations.read`. |
+| `POST` | `/api/celebrations` | Programa una celebración con cupos explícitos; requiere `celebrations.create` y CSRF. |
+| `GET` | `/api/celebrations/{id}` | Consulta evento, cupos y asignaciones; requiere `celebrations.read` y `monaguillos.read`. |
+| `PATCH` | `/api/celebrations/{id}` | Edita datos de una celebración programada; requiere `celebrations.update` y CSRF. |
+| `PATCH` | `/api/celebrations/{id}/status` | Completa o cancela; requiere `celebrations.update` o `celebrations.cancel`, según el estado. |
+| `PATCH` | `/api/celebrations/{id}/requirements` | Actualiza cupos; requiere `celebrations.update` y CSRF. |
+| `POST` | `/api/celebrations/{id}/assignments` | Asigna titular o suplente; requiere `celebrations.manage_assignments` y CSRF. Un conflicto con otro rol exige confirmación explícita. |
+| `DELETE` | `/api/celebrations/{id}/assignments/{assignmentId}` | Retira una asignación de forma lógica; requiere `celebrations.manage_assignments` y CSRF. |
+| `GET` | `/api/celebrations/monaguillos` | Lista monaguillos activos para asignación; requiere `celebrations.read` y `monaguillos.read`. |
+| `GET` | `/api/celebrations/monaguillos/{monaguilloId}/history` | Consulta historial por periodo/tipo; requiere `celebrations.read_history` y `monaguillos.read`. |
+| `GET` | `/api/mass-schedules/services` | Lista tipos de servicio litúrgico; requiere `mass_schedules.read`. |
+| `POST` / `PATCH` | `/api/mass-schedules/services[/{id}]` | Crea/edita tipos; requiere `mass_schedules.manage` y CSRF. |
+| `GET` | `/api/mass-schedules/periods` | Lista periodos de horarios; requiere `mass_schedules.read`. |
+| `POST` | `/api/mass-schedules/periods` | Crea periodo y aplica cambios explícitos; requiere `mass_schedules.manage` y CSRF. |
+| `GET` | `/api/mass-schedules` | Consulta el periodo vigente con filtros; requiere `mass_schedules.read`. |
+| `GET` | `/api/mass-schedules/periods/{id}` | Consulta un periodo histórico; requiere `mass_schedules.read`. |
+| `GET` | `/api/mass-schedules/monaguillos/{monaguilloId}/history` | Consulta horarios anteriores del expediente; requiere `mass_schedules.read`. |
 
 Roles iniciales: Administrador, Coordinador y Consulta. Expedientes está habilitado para Administrador y Coordinador; Consulta tiene lectura de datos básicos, sin contacto del tutor ni fotografías. El servidor aplica los permisos; la interfaz solo oculta opciones no autorizadas y no sustituye esa validación. Las imágenes se guardan en `backend/storage/monaguillos`, fuera del webroot. El backend envía respuestas JSON también para rutas inexistentes y métodos no permitidos. Las credenciales reales van en `backend/.env`, excluido de Git; `backend/.env.example` solo contiene valores ficticios.

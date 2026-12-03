@@ -8,6 +8,8 @@ Esta arquitectura cumple los requisitos de `AGENTS.md`, `docs/ANALISIS_EXCEL.md`
 
 La hoja INVENTARIO no participa en el modelo ni en una importación futura.
 
+La implementación actual incluye expedientes, asistencia, evaluaciones, celebraciones/asignaciones y horarios habituales de misa. Celebraciones permanece independiente de los horarios habituales y reutiliza las tablas de dominio existentes, con una migración incremental para snapshots, cupos, suplencias, auditoría de responsables y permisos. Los horarios de misa reutilizan `services` y `monaguillo_services`, con periodos de vigencia y periodos de participación históricos; `availability` sigue siendo un concepto separado y aún no está implementado. La PWA/offline permanece para etapas posteriores.
+
 ## Arquitectura general
 
 ```text
@@ -30,7 +32,7 @@ Navegador en Android / iOS / computadora
 
 ### Frontend
 
-- React y TypeScript ofrecen una interfaz organizada por procesos: expedientes, disponibilidad/servicios, asistencia, evaluaciones, celebraciones/asignaciones, consulta y administración.
+- React y TypeScript ofrecen una interfaz organizada por procesos: expedientes, horarios habituales de misa, asistencia, evaluaciones, celebraciones/asignaciones, consulta y administración.
 - Vite sirve los archivos durante desarrollo y produce el paquete estático de producción. Node.js se usa localmente para desarrollo y compilación, no como servidor de producción.
 - El diseño es responsive y mobile-first. La PWA se instala desde el navegador; no se desarrollan aplicaciones nativas ni se publica en tiendas.
 - El Service Worker puede almacenar el *app shell* y activos estáticos. IndexedDB conserva solo los datos mínimos requeridos para las operaciones offline aprobadas y la cola de cambios pendientes; no se usará Cache Storage como repositorio de datos privados.
@@ -71,7 +73,7 @@ frontend/
   src/
     app/                  # arranque, rutas y configuración
     components/           # controles visuales reutilizables
-    features/             # expedientes, asistencia, evaluaciones, eventos
+    features/             # expedientes, asistencia, evaluaciones, celebraciones
     services/             # cliente HTTP y contratos API
     offline/              # IndexedDB, cola y estado de sincronización
 backend/
@@ -85,6 +87,8 @@ backend/
     Security/             # sesión, CSRF y permisos
     Infrastructure/
       Database/           # conexión PDO y migraciones
+      Celebrations/       # catálogos, eventos, cupos, asignaciones e historial
+      MassSchedules/      # tipos litúrgicos y periodos de horarios habituales
 database/
   migrations/             # cambios versionados del esquema
   seed/                   # roles y permisos iniciales (etapa posterior)

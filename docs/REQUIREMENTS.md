@@ -11,7 +11,7 @@ Los requisitos sobre datos cuyo significado no se puede deducir del Excel quedan
 ## Procesos administrativos identificados
 
 1. Mantener una lista/expediente de monaguillos y fechas de participación.
-2. Registrar servicios, funciones y disponibilidad semanal/horaria.
+2. Administrar horarios habituales de misa por periodos de vigencia y conservar la disponibilidad como módulo distinto.
 3. Definir y aplicar evaluaciones; registrar resultados individuales.
 4. Planificar celebraciones, horarios, responsable/presidente litúrgico y tipo de equipo.
 5. Asignar personas a funciones en celebraciones.
@@ -25,16 +25,19 @@ Los requisitos sobre datos cuyo significado no se puede deducir del Excel quedan
 
 - **RF-01:** Crear, editar, consultar y mantener expedientes individuales de monaguillos.
 - **RF-02:** Conservar el nombre original y permitir que un responsable revise nombres alternos, apodos y grafías. No unificar identidades por coincidencia aproximada.
-- **RF-03:** Registrar fechas de inicio/fin u otros periodos de participación cuando su significado sea definido.
+- **RF-03:** Registrar y corregir la fecha de ingreso; conservar periodos de participación con fecha efectiva de baja y nuevas fechas de inicio al reactivar, sin sobrescribir periodos anteriores.
 - **RF-04:** Consultar historial de cambios relevantes sin borrar información histórica necesaria para auditoría.
 - **RF-05:** Minimizar los datos personales recopilados y restringir su acceso, especialmente porque algunos integrantes pueden ser menores.
 
-### Servicios, funciones y disponibilidad
+### Horarios habituales de misa y disponibilidad
 
-- **RF-06:** Administrar servicios, funciones litúrgicas y roles desde catálogos configurables; permitir agregar, editar, activar y consultar opciones sin modificar el código.
-- **RF-07:** Asociar a una persona los servicios/capacidades vigentes cuando el significado del dato haya sido confirmado.
-- **RF-08:** Administrar disponibilidad por día y horario, con vigencia cuando aplique, sin sobrescribir las asignaciones históricas.
-- **RF-09:** Registrar asignaciones de una persona a una función/servicio en un evento y horario. Mantener esas asignaciones históricas separadas de las capacidades actuales de la persona.
+- **RF-06:** Administrar tipos configurables de servicio litúrgico habitual (por ejemplo, Credencia o Credencia/Cirial), independientes de los roles de celebraciones.
+- **RF-07:** Registrar para cada monaguillo uno o varios horarios habituales por día, hora y tipo de servicio, con inicio y fin opcional de vigencia.
+- **RF-08:** Crear periodos de horarios nuevos, conservar el periodo anterior, evitar solapamientos y permitir copiar horarios no modificados desde un periodo anterior.
+- **RF-08a:** Mostrar horarios vigentes, anteriores, monaguillos sin horario y filtros por día, hora, tipo y estado; el expediente muestra el historial de periodos de horarios.
+- **RF-08b:** Al dar de baja a un monaguillo, registrar una fecha efectiva y cerrar su periodo de participación y sus horarios activos. Al reactivarlo, iniciar otro periodo sin reabrir automáticamente horarios históricos.
+- **RF-08c:** Administrar disponibilidad personal/excepciones en un proceso separado; no inferir disponibilidad a partir de horarios habituales de misa.
+- **RF-09:** Registrar asignaciones de una persona a roles y puestos de una celebración. Mantenerlas separadas de los horarios habituales de misa.
 
 ### Asistencia
 
@@ -62,7 +65,7 @@ Los requisitos sobre datos cuyo significado no se puede deducir del Excel quedan
 
 ### Consulta, reportes, importación y administración
 
-- **RF-25:** Buscar y consultar expedientes, asistencia, evaluaciones, celebraciones, disponibilidad, servicios e historial.
+- **RF-25:** Buscar y consultar expedientes, asistencia, evaluaciones, celebraciones, disponibilidad, horarios habituales de misa e historial.
 - **RF-26:** Generar reportes según filtros configurables de fecha, persona, sesión, evaluación, celebración, función y equipo.
 - **RF-27:** Para la futura importación, conservar referencia a archivo/versión, hoja exacta, celda/rango/fila, columna, valor original, fórmula/formato y cualquier transformación o decisión humana.
 - **RF-28:** Proporcionar revisión manual de identidades, marcas de asistencia, servicios, fechas y duplicados antes de consolidar relaciones.
@@ -103,7 +106,8 @@ Los requisitos sobre datos cuyo significado no se puede deducir del Excel quedan
 - Un registro de persona no se identifica únicamente por nombre visible; los nombres cortos y variantes necesitan resolución humana.
 - El valor original y la referencia de origen se conservan cuando un dato se normaliza o corrige.
 - La asistencia se modela inicialmente como una marca asociada a una sesión, no como booleano, hasta confirmar la semántica.
-- Evaluaciones, sesiones, celebraciones, funciones y servicios son entidades configurables y extensibles; no deben limitarse a las filas/hojas actuales.
+- Evaluaciones, sesiones, celebraciones, roles y tipos de servicio litúrgico son entidades configurables y extensibles; no deben limitarse a las filas/hojas actuales.
+- Los horarios habituales de misa son periodos versionados, no asignaciones de celebraciones ni disponibilidad. La falta de horario se muestra como “Sin horario registrado”, nunca como ausencia.
 - Una asignación histórica no se modifica retroactivamente al cambiar disponibilidad, servicio o catálogo.
 - Fechas sin año, horas y fórmulas deben retener su representación de origen y no completarse o recalcularse sin una regla aprobada.
 
@@ -111,10 +115,10 @@ Los requisitos sobre datos cuyo significado no se puede deducir del Excel quedan
 
 Antes de diseñar el modelo de datos o implementar los procesos se requiere confirmar:
 
-1. Qué representan INICIO/TERMINO, SERVICIO y las tablas de disponibilidad de REGISTRO.
+1. Qué representan INICIO/TERMINO y las tablas de disponibilidad de REGISTRO. El nuevo módulo de horarios de misa tiene una semántica definida por requerimiento y no se inferirá desde esas celdas del Excel.
 2. Qué identificadores corresponden a los nombres abreviados, apodos y variantes ortográficas.
 3. Qué significan los valores numéricos/fraccionarios y vacíos de Asistencias, y qué estados de asistencia se necesitan.
-4. El año y la instancia de las fechas textuales en ROLL; el significado de equipos, credencial y funciones concatenadas.
+4. El año y la instancia de las fechas textuales en ROLL; el significado de equipos, credencial y funciones concatenadas. Los tipos de servicio litúrgico habituales y los roles de celebraciones permanecen separados.
 5. La escala, criterios, fechas, versiones e intentos de cada evaluación.
 6. Las reglas operativas sobre roles, asignaciones, cambios históricos, responsables y permisos.
 7. Las reglas de sincronización offline y resolución de conflictos que requieren los coordinadores.

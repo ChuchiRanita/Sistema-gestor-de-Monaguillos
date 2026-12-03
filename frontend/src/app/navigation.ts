@@ -24,7 +24,7 @@ export const navigationItems: NavigationItem[] = [
   {
     id: 'monaguillos',
     label: 'Monaguillos',
-    description: 'Expedientes, disponibilidad y servicios de monaguillos.',
+    description: 'Expedientes e historial de participación.',
     permission: 'monaguillos.read',
   },
   {
@@ -47,9 +47,9 @@ export const navigationItems: NavigationItem[] = [
   },
   {
     id: 'services',
-    label: 'Servicios',
-    description: 'Catálogo de servicios y su relación con los expedientes.',
-    permission: 'monaguillos.read',
+    label: 'Horarios de misa',
+    description: 'Horarios habituales, periodos y tipos de servicio litúrgico.',
+    permission: 'mass_schedules.read',
   },
   {
     id: 'users',

@@ -117,15 +117,22 @@ final class MonaguillosController
             ->requirePermission('monaguillos.manage_status');
         $payload = Request::jsonBody();
         $this->csrfProtection->assertValid($this->sessions);
+        if (array_diff(array_keys($payload), ['isActive', 'effectiveDate']) !== []) {
+            throw new ApiException('La solicitud de cambio de estado contiene campos no permitidos.', 422);
+        }
         $isActive = $payload['isActive'] ?? null;
 
         if (!is_bool($isActive)) {
             throw new ApiException('El estado activo debe ser verdadero o falso.', 422);
         }
+        $effectiveDate = $payload['effectiveDate'] ?? null;
+        if ($effectiveDate !== null && !is_string($effectiveDate)) {
+            throw new ApiException('La fecha efectiva debe ser una fecha válida.', 422);
+        }
 
         $administration = $this->administration($connection);
         $id = $parameters['id'] ?? '';
-        $administration->setActive($actor['id'], $id, $isActive);
+        $administration->setActive($actor['id'], $id, $isActive, $effectiveDate);
         $profile = $administration->find(
             $id,
             in_array('monaguillos.read_contact', $actor['permissions'], true),

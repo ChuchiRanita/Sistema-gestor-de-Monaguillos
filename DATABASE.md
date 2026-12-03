@@ -2,14 +2,14 @@
 
 ## Propósito y principios
 
-Este documento describe el modelo relacional y las migraciones actuales. `database/migrations/202612020001_create_initial_schema.sql` crea el esquema inicial; las migraciones `202612020002` a `202612020004` agregan permisos, revocación de sesiones y limitación de intentos de login. `202612020005_add_monaguillo_profiles.sql` agrega los datos del expediente y permisos específicos del módulo. `backend/bin/migrate.php` registra y aplica migraciones. No se han importado datos del Excel.
+Este documento describe el modelo relacional y las migraciones actuales. `database/migrations/202612020001_create_initial_schema.sql` crea el esquema inicial; las migraciones `202612020002` a `202612020004` agregan permisos, revocación de sesiones y limitación de intentos de login. `202612020005_add_monaguillo_profiles.sql` agrega los datos del expediente y permisos específicos del módulo. Las migraciones `202612020006` y `202612020007` amplían asistencias y evaluaciones; `202612030001_expand_celebration_assignments.sql` amplía celebraciones, cupos, asignaciones y permisos; `202612030002_add_mass_schedule_periods.sql` agrega periodos de horarios habituales de misa y periodos de participación. `backend/bin/migrate.php` registra y aplica migraciones. No se han importado datos del Excel.
 
 Principios:
 
 - Identificadores estables (UUID) y claves foráneas para las relaciones del dominio.
 - MariaDB/InnoDB, `utf8mb4`, índices en claves foráneas y campos de consulta; transacciones para operaciones relacionadas.
 - Tablas comunes y tipos de catálogo administrables; sin tablas `evaluation_1`, `evaluation_2`, etc. ni tablas por festividad.
-- Separar una capacidad/servicio vigente de una asignación histórica en una celebración.
+- Separar tipos litúrgicos de horarios habituales, disponibilidad personal y roles/asignaciones de celebraciones.
 - Conservar resultados, asignaciones y marcas históricas; usar bajas lógicas/estado activo en lugar de borrar registros referenciados.
 - Fechas de creación/actualización en UTC para registros modificables. Las fechas y horas de eventos son hora civil local, con zona horaria de aplicación por confirmar.
 - Los datos fuente del Excel no son claves de identidad. Las uniones de personas o catálogos requieren resolución cuando son ambiguas.
@@ -29,6 +29,8 @@ Principios:
 - La migración inicial precarga únicamente los tres roles documentados (Administrador, Coordinador y Consulta) con IDs estables. La migración `202612020002` agrega los permisos y relaciones incluidos en `SECURITY.md`; no crea usuarios. El primer Administrador se crea mediante el comando CLI descrito en `README.md`.
 - La migración `202612020003` agrega `users.auth_version`, que invalida sesiones tras cambios en estado, rol o contraseña.
 - La migración `202612020004` agrega `auth_login_attempts` para bloquear intentos repetidos sin almacenar nombres de usuario o IP en claro.
+- La migración `202612030001` se aplicó localmente. Agrega snapshots y responsables a celebraciones/asignaciones, crea `celebration_role_requirements` y carga permisos granulares. El SQL emplea ALTERs e índices compatibles con MySQL/MariaDB; aún debe validarse en la versión exacta de MariaDB de NEUBOX.
+- La migración `202612030002` se aplicó localmente contra MySQL Community Server 8.4.3 y el estado quedó actualizado. Reutiliza el catálogo `services` y `monaguillo_services`, crea las dos tablas de periodos y asigna los permisos de lectura/gestión. La compatibilidad con la versión exacta de MariaDB de NEUBOX sigue pendiente de validar.
 
 El diagnóstico `GET /api/health/database` informa `backend`, `database` y `migrations_up_to_date`. Requiere el secreto `DIAGNOSTICS_TOKEN` en el encabezado `X-Diagnostics-Token`; respuestas y logs no exponen credenciales ni detalles internos.
 
@@ -38,7 +40,9 @@ El diagnóstico `GET /api/health/database` informa `backend`, `database` y `migr
 roles ──< users
 roles ──< role_permissions >── permissions
 
+monaguillos ──< monaguillo_participation_periods
 monaguillos ──< monaguillo_services >── services
+mass_schedule_periods ──< monaguillo_services
 monaguillos ──< availability
 
 attendance_session_types ──< attendance_sessions ──< attendance_records >── monaguillos
@@ -72,24 +76,26 @@ Los nombres son los usados en la migración inicial. Los campos `id` son UUID `C
 | `users` | `id`, `username` único, `password_hash`, `role_id`, `is_active`, `auth_version`, `last_login_at`, `created_at`, `updated_at`. Máximo de cinco cuentas activas. La aplicación lo valida al crear/activar dentro de una operación serializada para evitar altas concurrentes que excedan el límite. `auth_version` cambia al modificar rol, estado o contraseña y al actualizar un hash obsoleto; toda sesión guarda la versión observada al autenticar. |
 | `roles` | `id`, `code` único, `name`, `is_active`. Datos iniciales: Administrador, Coordinador y Consulta. |
 | `permissions` | `id`, `code` único, `description`. Las migraciones `202612020002` y `202612020005` registran los permisos generales y específicos de expedientes descritos en [SECURITY.md](./SECURITY.md). |
-| `role_permissions` | `role_id`, `permission_id`; clave única compuesta. La migración de permisos asigna todos al Administrador; al Coordinador, permisos de lectura/gestión operativa y catálogos; a Consulta, solo lectura de expedientes, asistencia, evaluaciones y celebraciones. |
+| `role_permissions` | `role_id`, `permission_id`; clave única compuesta. La migración de permisos asigna todos al Administrador; al Coordinador, permisos de lectura/gestión operativa y catálogos; a Consulta, solo lectura de expedientes, asistencia, evaluaciones, celebraciones y horarios habituales. |
 | `auth_login_attempts` | `login_key` SHA-256 único del par usuario/IP, `failed_attempts`, `last_failed_at`, `locked_until`, `updated_at`. No guarda usuario ni dirección IP en claro. Tras cinco fallos bloquea el par 15 minutos; filas antiguas se eliminan gradualmente, sin Cron. |
 
 No hay registro público. El Administrador crea, desactiva y asigna cuentas. La política exacta por rol se especifica en [SECURITY.md](./SECURITY.md).
 
 Las sesiones se almacenan del lado del servidor de PHP. No se persisten contraseñas, tokens CSRF ni IDs de sesión en tablas de la aplicación.
 
-### Expedientes, servicios y disponibilidad
+### Expedientes, horarios habituales y disponibilidad
 
 | Tabla | Campos importantes y propósito |
 |---|---|
 | `monaguillos` | `id`, `full_name`, `first_name`, `last_name`, `birth_date` opcional, `entry_date`, `guardian_name` y `guardian_phone` opcionales, `notes`, `photo_key` y `photo_mime` opcionales, `display_name` opcional, `status`, `archived_at`, marcas de tiempo. `first_name`, `last_name` y los datos del expediente se agregaron por la migración `202612020005`; los nombres separados se usan para la búsqueda y ordenamiento, mientras `full_name` se mantiene por compatibilidad con relaciones existentes. No incluye domicilio, CURP ni documentos de identidad. |
 | `person_name_variants` | `id`, `monaguillo_id`, `name_as_recorded`, `source_entry_id` opcional, `confirmed_by`, `confirmed_at`. Solo para variantes/apodos cuya relación con la persona haya sido confirmada; una cadena sin resolver permanece como dato de importación pendiente. |
-| `services` | `id`, `name`, `description`, `is_active`, marcas de tiempo. Catálogo configurable de servicios/capacidades, sin valores codificados como lista cerrada. |
-| `monaguillo_services` | `id`, `monaguillo_id`, `service_id`, `valid_from`, `valid_to`, `status`, `source_entry_id` opcional, marcas de tiempo. Relación persona-servicio y vigencia, si esa interpretación se valida. |
+| `services` | `id`, `name`, `description`, `is_active`, marcas de tiempo. Catálogo configurable de tipos de servicio litúrgico habitual (por ejemplo, Credencia); no es el catálogo de roles de celebraciones. |
+| `monaguillo_services` | `id`, `monaguillo_id`, `service_id`, `period_id`, `weekday` ISO (1=lunes a 7=domingo), `service_time`, `service_name_snapshot`, `valid_from`, `valid_to`, `status`, responsables y `source_entry_id` opcional. Cada fila es un horario de un monaguillo dentro de un periodo; una clave única impide duplicar servicio/día/hora/persona en el mismo periodo. |
+| `mass_schedule_periods` | `id`, `valid_from`, `valid_to` opcional, `copy_from_period_id`, `created_by` y marcas de tiempo. Cada versión global de horarios conserva su intervalo y el periodo del que se copiaron los horarios. Los periodos se crean cronológicamente; al iniciar uno nuevo se cierra el anterior el día previo, si seguía vigente. Sus fechas pueden editarse sin solaparse con otros periodos; solo se puede eliminar un periodo sin horarios ni periodos dependientes. |
+| `monaguillo_participation_periods` | `id`, `monaguillo_id`, `start_date`, `end_date` opcional, `current_period_key` único para el periodo actual, responsables y marcas de tiempo. Conserva los periodos de ingreso/baja y reactivación; los registros heredados sin fecha de baja conocida permanecen con fin desconocido. |
 | `availability` | `id`, `monaguillo_id`, `weekday`, `start_time`, `end_time`, `valid_from`, `valid_to`, `is_active`, `source_entry_id` opcional, marcas de tiempo. `weekday` se almacena como entero ISO (1=lunes a 7=domingo); no cargar los datos de REGISTRO aquí hasta confirmar su semántica. |
 
-Las fechas de **INICIO/TERMINO** de REGISTRO no se asignarán a `valid_from/valid_to` hasta que la coordinación confirme qué periodo representan. Si tienen un significado distinto, se deberá modelar ese significado, no reutilizar esos campos por conveniencia.
+Las fechas de **INICIO/TERMINO** de REGISTRO no se asignarán a `valid_from/valid_to` hasta que la coordinación confirme qué periodo representan. Si tienen un significado distinto, se deberá modelar ese significado, no reutilizar esos campos por conveniencia. Los horarios habituales implementados proceden de captura manual, no de una importación del libro.
 
 ### Asistencia
 
@@ -124,11 +130,14 @@ Al crear una aplicación se insertan filas de resultado vacías para los partici
 |---|---|
 | `celebration_types` | `id`, `name`, `description`, `is_active`, marcas de tiempo. Catálogo configurable de tipos de celebración. |
 | `teams` | `id`, `name`, `description`, `is_active`, marcas de tiempo. Catálogo opcional para conceptos como ordinario/solemne, pendiente de validación. |
-| `celebrations` | `id`, `celebration_type_id`, `team_id` nullable, `title`, `event_date`, `start_time`, `end_time` nullable, `officiant_name` opcional como texto literal del campo PADRE, `notes`, `status`, `version`, `source_entry_id` opcional, marcas de tiempo, `archived_at`. Una instancia concreta; fechas iguales no implican duplicidad. No se presupone que PADRE sea un catálogo de personas ni un cargo del sistema. |
+| `celebrations` | `id`, `celebration_type_id`, `celebration_type_name_snapshot`, `team_id` nullable, `title`, `event_date`, `start_time`, `end_time` nullable, `officiant_name` opcional como texto literal del campo PADRE, `notes`, `status` (`scheduled`, `completed`, `cancelled`), `created_by`, `updated_by`, `canceled_by`, `version`, `source_entry_id` opcional, marcas de tiempo y `archived_at`. Una instancia concreta; fechas iguales no implican duplicidad. Los snapshots y actores históricos no dependen de cambios posteriores al catálogo. |
 | `liturgical_roles` | `id`, `name`, `description`, `is_active`, marcas de tiempo. Catálogo configurable de funciones para asignaciones; no se fuerza su equivalencia con `services`. |
-| `celebration_assignments` | `id`, `celebration_id`, `monaguillo_id`, `liturgical_role_id`, `start_time`/`end_time` opcionales, `notes`, `source_entry_id` opcional, `version`, marcas de tiempo, `archived_at`. Enlaza personas, evento y función. |
+| `celebration_role_requirements` | `id`, `celebration_id`, `liturgical_role_id`, `role_name_snapshot`, `required_count`, marcas de tiempo. Define el número de puestos de un rol requerido en una celebración; unicidad por evento y rol. |
+| `celebration_assignments` | `id`, `celebration_id`, `monaguillo_id`, `liturgical_role_id`, `position_number`, `assignment_type` (`titular`/`suplente`), `active_assignment_key`, `role_name_snapshot`, `monaguillo_name_snapshot`, `assigned_by`, `updated_by`, `notes`, `source_entry_id` opcional, `version`, marcas de tiempo y `archived_at`. Enlaza persona, evento, rol y puesto; los retiros son lógicos. |
 
-Se mantienen separados `services` (capacidad/servicio del expediente, si se confirma) y `liturgical_roles` (función en una asignación histórica). Si la coordinación determina que comparten catálogo, puede usarse una sola clasificación configurable; no se deduce esa equivalencia del Excel.
+Se mantienen separados `services` (tipo de servicio litúrgico de un horario habitual) y `liturgical_roles` (función en una asignación histórica de celebración). Los horarios habituales no crean ni actualizan asignaciones de celebraciones.
+
+Cada puesto requerido cuenta con una asignación titular posible y, si se registra, una suplencia. Los suplentes no satisfacen el cupo titular ni reducen el conteo de vacantes. Una persona no puede ocupar como titular y suplente el mismo puesto. Asignarla a otro puesto, incluso del mismo rol, requiere confirmación explícita. Solo se asignan monaguillos activos y solo se modifican asignaciones mientras el evento está programado. La desactivación de tipos y roles conserva los nombres guardados en snapshots.
 
 Las fechas de ROLL sin año se conservan como texto de origen hasta aclararlas. Para fechas futuras del sistema, se usa fecha y hora local de la celebración; la zona horaria de la coordinación debe configurarse antes de conversiones UTC.
 
@@ -156,10 +165,10 @@ La cola de cambios no sincronizados vive en IndexedDB; MariaDB conserva el recib
 
 ## Decisiones que requieren confirmación
 
-1. Significado de INICIO/TERMINO, disponibilidad y servicios del registro.
+1. Significado de INICIO/TERMINO y de las tablas de disponibilidad del registro.
 2. Semántica de cada valor/espacio de asistencia y si se permite más de una marca por persona/sesión.
 3. Identidad de alias y nombres cortos antes de asociar referencias.
-4. Semántica de credencia, servicios y roles; si los catálogos deben estar separados o compartir clasificación.
+4. El significado de credencia y de los campos de ROLL en el Excel. En el sistema, tipos de servicio habitual y roles de celebraciones se modelan separados por decisión explícita.
 5. Escalas, reglas de puntuación y detalles que forman una versión de plantilla de evaluación.
 6. Zona horaria de la coordinación y versión de MariaDB de NEUBOX.
 7. Datos personales exactos que necesita el expediente; no agregar datos sensibles no requeridos.
@@ -173,4 +182,14 @@ El módulo registra manualmente monaguillos y no importa ni completa datos desde
 
 Las fotografías son opcionales. La base guarda solo una clave UUID y el MIME validado; el archivo se guarda fuera del webroot, en `backend/storage/monaguillos`, con nombre generado por el servidor. Se aceptan JPG, PNG y WebP de hasta 2 MB y 6000 px por lado. La lectura requiere `monaguillos.read_photo`; cargar o quitar requiere `monaguillos.update`. El despliegue debe mantener esa carpeta privada y escribible por PHP, y debe respaldar tanto la base como los archivos para conservar referencias válidas.
 
-Los cambios de creación, edición, estado y fotografía generan entradas en `audit_log`; los valores de contacto y observaciones no se copian al registro de auditoría. Los expedientes no se eliminan físicamente: las bajas se representan con `status`.
+Los cambios de creación, edición, estado y fotografía generan entradas en `audit_log`; los valores de contacto y observaciones no se copian al registro de auditoría. Los expedientes no se eliminan físicamente: las bajas se representan con `status` y los periodos en `monaguillo_participation_periods`.
+
+## Horarios habituales de misa
+
+La migración `202612030002_add_mass_schedule_periods.sql` reutiliza `services` como catálogo configurable de tipos de servicio litúrgico y `monaguillo_services` como filas de horario. Añade `mass_schedule_periods` para versionar la distribución general por fechas y `monaguillo_participation_periods` para el historial de ingreso, baja y reactivación. `availability` permanece independiente y sin operaciones nuevas en este módulo.
+
+Al crear un periodo se puede copiar otro y enviar únicamente los cambios explícitos por monaguillo; los demás horarios activos se conservan sin volver a capturarlos. Un periodo nuevo cierra el anterior el día previo cuando sus fechas se solapan. Las fechas deben formar periodos cronológicos no solapados. Al editar horarios de un periodo, las filas retiradas se marcan inactivas y se conservan; las modificaciones quedan auditadas. Solo se puede eliminar un periodo si no tiene filas de horario (activas ni retiradas) ni periodos que lo usen como origen. La clave única `(period_id, monaguillo_id, service_id, weekday, service_time)` evita entradas idénticas dentro del mismo periodo.
+
+La migración genera un periodo de participación inicial para cada expediente con `entry_date`. No inventa fechas de baja para expedientes inactivos heredados: su `end_date` queda desconocida. Los expedientes sin fecha de ingreso no reciben un periodo por backfill; antes de registrar su baja se debe completar la fecha de ingreso. Las nuevas altas crean un periodo de participación vigente desde la fecha de ingreso. La desactivación registra una fecha efectiva, cierra el periodo vigente y marca inactivos sus horarios; la reactivación crea un periodo nuevo y no vuelve a activar horarios anteriores. No se admiten fechas efectivas futuras para cambios de estado: esta aplicación no programa cambios automáticos ni depende de tareas Cron.
+
+La lectura y gestión usan `mass_schedules.read` y `mass_schedules.manage`, con lectura asignada a Administrador, Coordinador y Consulta, y gestión a Administrador y Coordinador. La API requiere además `monaguillos.read` para consultar horarios y participantes.

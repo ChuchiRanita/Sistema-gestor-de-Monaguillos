@@ -4,9 +4,11 @@ declare(strict_types=1);
 
 use App\Http\Controllers\AuthController;
 use App\Http\Controllers\AttendanceController;
+use App\Http\Controllers\CelebrationsController;
 use App\Http\Controllers\EvaluationsController;
 use App\Http\Controllers\HealthController;
 use App\Http\Controllers\DatabaseHealthController;
+use App\Http\Controllers\MassSchedulesController;
 use App\Http\Controllers\MonaguillosController;
 use App\Http\Controllers\UsersController;
 use App\Http\Router;
@@ -18,6 +20,8 @@ $healthController = new HealthController();
 $sessions = new SessionManager();
 $authController = new AuthController($sessions);
 $attendanceController = new AttendanceController($sessions);
+$celebrationsController = new CelebrationsController($sessions);
+$massSchedulesController = new MassSchedulesController($sessions);
 $evaluationsController = new EvaluationsController($sessions);
 $monaguillosController = new MonaguillosController($sessions);
 $usersController = new UsersController($sessions);
@@ -86,6 +90,54 @@ $router->get(
     '/api/evaluations/monaguillos/{monaguilloId}/history',
     [$evaluationsController, 'history'],
 );
+$router->get('/api/celebrations/types', [$celebrationsController, 'types']);
+$router->post('/api/celebrations/types', [$celebrationsController, 'createType']);
+$router->patch('/api/celebrations/types/{id}', [$celebrationsController, 'updateType']);
+$router->get('/api/celebrations/roles', [$celebrationsController, 'roles']);
+$router->post('/api/celebrations/roles', [$celebrationsController, 'createRole']);
+$router->patch('/api/celebrations/roles/{id}', [$celebrationsController, 'updateRole']);
+$router->get(
+    '/api/celebrations/monaguillos/{monaguilloId}/history',
+    [$celebrationsController, 'history'],
+);
+$router->get(
+    '/api/celebrations/monaguillos',
+    [$celebrationsController, 'activeMonaguillos'],
+);
+$router->get('/api/celebrations', [$celebrationsController, 'index']);
+$router->post('/api/celebrations', [$celebrationsController, 'create']);
+$router->get('/api/celebrations/{id}', [$celebrationsController, 'show']);
+$router->patch('/api/celebrations/{id}', [$celebrationsController, 'update']);
+$router->patch(
+    '/api/celebrations/{id}/status',
+    [$celebrationsController, 'updateStatus'],
+);
+$router->patch(
+    '/api/celebrations/{id}/requirements',
+    [$celebrationsController, 'updateRequirements'],
+);
+$router->post(
+    '/api/celebrations/{id}/assignments',
+    [$celebrationsController, 'createAssignment'],
+);
+$router->delete(
+    '/api/celebrations/{id}/assignments/{assignmentId}',
+    [$celebrationsController, 'removeAssignment'],
+);
+$router->get('/api/mass-schedules/services', [$massSchedulesController, 'services']);
+$router->post('/api/mass-schedules/services', [$massSchedulesController, 'createService']);
+$router->patch('/api/mass-schedules/services/{id}', [$massSchedulesController, 'updateService']);
+$router->get('/api/mass-schedules/periods', [$massSchedulesController, 'periods']);
+$router->post('/api/mass-schedules/periods', [$massSchedulesController, 'createPeriod']);
+$router->patch('/api/mass-schedules/periods/{id}', [$massSchedulesController, 'updatePeriod']);
+$router->delete('/api/mass-schedules/periods/{id}', [$massSchedulesController, 'deletePeriod']);
+$router->get('/api/mass-schedules/periods/{id}', [$massSchedulesController, 'showPeriod']);
+$router->get('/api/mass-schedules/monaguillos', [$massSchedulesController, 'activeMonaguillos']);
+$router->get(
+    '/api/mass-schedules/monaguillos/{monaguilloId}/history',
+    [$massSchedulesController, 'history'],
+);
+$router->get('/api/mass-schedules', [$massSchedulesController, 'current']);
 $router->get('/api/monaguillos', [$monaguillosController, 'index']);
 $router->post('/api/monaguillos', [$monaguillosController, 'create']);
 $router->get('/api/monaguillos/{id}', [$monaguillosController, 'show']);

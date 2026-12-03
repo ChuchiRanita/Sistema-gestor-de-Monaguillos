@@ -1,0 +1,750 @@
+.celebrations-module {
+  min-width: 0;
+}
+
+.celebrations-heading,
+.celebrations-panel-heading,
+.celebration-card-main,
+.celebration-role-heading,
+.celebration-form-actions,
+.celebration-detail-actions,
+.celebrations-pagination {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 14px;
+}
+
+.celebrations-heading {
+  align-items: flex-end;
+  margin-bottom: 20px;
+}
+
+.celebrations-heading h1 {
+  margin: 8px 0 5px;
+  color: #302c3c;
+  font-family: var(--font-display);
+  font-size: clamp(29px, 4vw, 39px);
+  font-weight: 600;
+  letter-spacing: -0.035em;
+  line-height: 1.15;
+  overflow-wrap: anywhere;
+}
+
+.celebrations-heading > div > p:last-child,
+.celebrations-panel-heading > div > p:last-child {
+  margin: 0;
+  color: #777586;
+  font-size: 13px;
+  line-height: 1.5;
+}
+
+.celebrations-tabs {
+  display: flex;
+  gap: 5px;
+  overflow-x: auto;
+  margin-bottom: 18px;
+  padding: 4px;
+  border: 1px solid #e8e9ed;
+  border-radius: 12px;
+  background: #fff;
+}
+
+.celebrations-tabs button {
+  min-height: 38px;
+  flex: 0 0 auto;
+  padding: 0 15px;
+  border: 0;
+  border-radius: 8px;
+  background: transparent;
+  color: #777586;
+  cursor: pointer;
+  font: inherit;
+  font-size: 12px;
+  font-weight: 650;
+}
+
+.celebrations-tabs button.is-selected {
+  background: #f2eef6;
+  color: #542f72;
+}
+
+.celebrations-panel {
+  min-width: 0;
+  padding: 20px;
+  border: 1px solid #e8e9ed;
+  border-radius: 14px;
+  background: #fff;
+}
+
+.celebrations-panel-heading {
+  align-items: flex-start;
+  margin-bottom: 15px;
+}
+
+.celebrations-panel-heading h2 {
+  margin: 5px 0;
+  color: #302c3c;
+  font-size: 18px;
+  font-weight: 650;
+  line-height: 1.35;
+  overflow-wrap: anywhere;
+}
+
+.celebrations-panel-heading h3 {
+  margin: 5px 0;
+  color: #302c3c;
+  font-size: 17px;
+  font-weight: 650;
+}
+
+.celebrations-filters {
+  display: grid;
+  grid-template-columns: minmax(160px, 1fr) repeat(4, minmax(115px, 160px));
+  align-items: end;
+  gap: 10px;
+  margin-bottom: 15px;
+  padding: 14px;
+  border: 1px solid #eceaf0;
+  border-radius: 11px;
+  background: #fbfafc;
+}
+
+.celebrations-filters .field,
+.celebration-form-grid .field,
+.celebration-assignment-fields .field,
+.celebration-catalog-form .field {
+  min-width: 0;
+}
+
+.celebrations-module input,
+.celebrations-module select,
+.celebrations-module textarea {
+  width: 100%;
+  min-width: 0;
+  min-height: 41px;
+  padding: 9px 10px;
+  border: 1px solid #dedbe3;
+  border-radius: 8px;
+  background: #fff;
+  color: #302c3c;
+  font: inherit;
+  font-size: 13px;
+}
+
+.celebrations-module textarea {
+  resize: vertical;
+}
+
+.celebrations-module input:focus-visible,
+.celebrations-module select:focus-visible,
+.celebrations-module textarea:focus-visible {
+  outline: 3px solid #c9b8d5;
+  outline-offset: 2px;
+}
+
+.celebration-list,
+.celebration-role-list {
+  display: grid;
+  gap: 10px;
+}
+
+.celebration-card {
+  min-width: 0;
+  padding: 15px;
+  border: 1px solid #e8e9ed;
+  border-radius: 12px;
+  background: #fff;
+}
+
+.celebration-card-main {
+  display: grid;
+  grid-template-columns: minmax(110px, 0.7fr) minmax(150px, 1.4fr) minmax(125px, 0.9fr) auto auto;
+  gap: 14px;
+}
+
+.celebration-card-date,
+.celebration-card-title,
+.celebration-card-summary {
+  display: grid;
+  min-width: 0;
+  gap: 4px;
+}
+
+.celebration-card-date strong,
+.celebration-card-title h3 {
+  color: #393547;
+  font-size: 13px;
+  font-weight: 650;
+}
+
+.celebration-card-date span,
+.celebration-card-summary span {
+  color: #858391;
+  font-size: 11px;
+}
+
+.celebration-card-title > span {
+  color: #7a6389;
+  font-size: 10px;
+  font-weight: 650;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+}
+
+.celebration-card-title h3 {
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+
+.celebration-status {
+  display: inline-flex;
+  min-height: 24px;
+  align-items: center;
+  justify-content: center;
+  padding: 3px 8px;
+  border-radius: 20px;
+  background: #f2f0f4;
+  color: #625a6c;
+  font-size: 10px;
+  font-weight: 650;
+  white-space: nowrap;
+}
+
+.celebration-status.is-scheduled {
+  background: #f8f2e6;
+  color: #796333;
+}
+
+.celebration-status.is-completed,
+.celebration-status.is-active {
+  background: #edf6f1;
+  color: #386e51;
+}
+
+.celebration-status.is-cancelled,
+.celebration-status.is-inactive {
+  background: #f8eeee;
+  color: #8a4c4c;
+}
+
+.celebrations-pagination {
+  justify-content: flex-end;
+  margin-top: 15px;
+  color: #777586;
+  font-size: 11px;
+}
+
+.celebrations-pagination span {
+  margin-right: auto;
+}
+
+.celebrations-empty {
+  margin: 0;
+  padding: 18px 12px;
+  color: #777586;
+  font-size: 13px;
+  line-height: 1.5;
+}
+
+.celebrations-error,
+.celebrations-notice {
+  margin: 12px 0;
+  padding: 11px 13px;
+  border-radius: 9px;
+  font-size: 12px;
+  line-height: 1.5;
+  overflow-wrap: anywhere;
+}
+
+.celebrations-error {
+  border: 1px solid #efd6d6;
+  background: #fdf4f4;
+  color: #9c3d3d;
+}
+
+.celebrations-notice {
+  border: 1px solid #d6e9df;
+  background: #f1f8f4;
+  color: #35684b;
+}
+
+.celebration-form,
+.celebration-edit-form,
+.celebration-assignment-form,
+.celebration-catalog-form {
+  display: grid;
+  gap: 15px;
+}
+
+.celebration-form-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 14px;
+}
+
+.celebration-notes-field {
+  grid-column: 1 / -1;
+}
+
+.celebration-form-section,
+.celebration-edit-form,
+.celebration-assignment-form {
+  padding: 17px;
+  border: 1px solid #e8e9ed;
+  border-radius: 12px;
+  background: #fbfafc;
+}
+
+.celebration-form-section h3,
+.celebration-edit-form h3,
+.celebration-assignment-form h3,
+.celebration-catalog-form h3 {
+  margin: 0;
+  color: #393547;
+  font-size: 15px;
+  font-weight: 650;
+}
+
+.celebration-form-section > p,
+.celebration-edit-form > p,
+.celebration-assignment-form > p {
+  margin: -7px 0 0;
+  color: #777586;
+  font-size: 12px;
+  line-height: 1.5;
+}
+
+.celebration-requirement-editor {
+  display: grid;
+  gap: 8px;
+}
+
+.celebration-requirement-row {
+  display: flex;
+  min-width: 0;
+  align-items: center;
+  justify-content: space-between;
+  gap: 14px;
+  padding: 11px 12px;
+  border: 1px solid #eceaf0;
+  border-radius: 9px;
+  background: #fff;
+}
+
+.celebration-requirement-row > span:first-child {
+  display: grid;
+  min-width: 0;
+  gap: 4px;
+}
+
+.celebration-requirement-row strong {
+  color: #393547;
+  font-size: 12px;
+  overflow-wrap: anywhere;
+}
+
+.celebration-requirement-row small {
+  color: #858391;
+  font-size: 10px;
+}
+
+.celebration-requirement-count {
+  display: grid;
+  width: 110px;
+  flex: 0 0 auto;
+  gap: 4px;
+  color: #777586;
+  font-size: 10px;
+}
+
+.celebration-requirement-count input {
+  min-height: 36px;
+}
+
+.celebration-form-actions {
+  justify-content: flex-end;
+}
+
+.celebration-detail-summary {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 9px 15px;
+  padding: 13px;
+  border: 1px solid #eceaf0;
+  border-radius: 10px;
+  background: #fbfafc;
+  color: #655f70;
+  font-size: 12px;
+}
+
+.celebration-notes {
+  margin: 12px 0 0;
+  color: #655f70;
+  font-size: 13px;
+  line-height: 1.55;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+.celebration-detail-actions {
+  justify-content: flex-end;
+  flex-wrap: wrap;
+  margin: 12px 0;
+}
+
+.celebration-detail-actions .button-danger {
+  border-color: #e6cccc;
+  background: #fff7f7;
+  color: #8a3d3d;
+}
+
+.celebration-edit-form {
+  margin-top: 14px;
+}
+
+.celebration-assignments {
+  margin-top: 20px;
+}
+
+.celebration-role-card {
+  min-width: 0;
+  padding: 13px;
+  border: 1px solid #e8e9ed;
+  border-radius: 11px;
+}
+
+.celebration-role-heading {
+  align-items: flex-start;
+  margin-bottom: 10px;
+}
+
+.celebration-role-heading h4 {
+  margin: 0;
+  color: #393547;
+  font-size: 13px;
+  font-weight: 650;
+  overflow-wrap: anywhere;
+}
+
+.celebration-role-heading span {
+  color: #777586;
+  font-size: 10px;
+  text-align: right;
+}
+
+.celebration-position-list {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(210px, 1fr));
+  gap: 9px;
+}
+
+.celebration-position-card {
+  min-width: 0;
+  padding: 10px;
+  border-radius: 9px;
+  background: #f8f7f9;
+}
+
+.celebration-position-card h5 {
+  margin: 0 0 7px;
+  color: #777586;
+  font-size: 10px;
+  font-weight: 650;
+  text-transform: uppercase;
+}
+
+.celebration-assignment-line {
+  display: grid;
+  grid-template-columns: 58px minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 7px;
+  min-height: 31px;
+  border-top: 1px solid #ebe9ed;
+}
+
+.celebration-assignment-line > span {
+  color: #858391;
+  font-size: 10px;
+}
+
+.celebration-assignment-line > strong {
+  color: #393547;
+  font-size: 11px;
+  font-weight: 600;
+  overflow-wrap: anywhere;
+}
+
+.celebration-assignment-line.is-empty > strong {
+  color: #9a7c43;
+  font-weight: 500;
+}
+
+.celebration-remove-assignment {
+  padding: 3px 5px;
+  border: 0;
+  border-radius: 5px;
+  background: transparent;
+  color: #9c4a4a;
+  cursor: pointer;
+  font: inherit;
+  font-size: 10px;
+}
+
+.celebration-remove-assignment:disabled {
+  cursor: wait;
+  opacity: 0.55;
+}
+
+.celebration-assignment-form {
+  margin-top: 14px;
+}
+
+.celebration-assignment-fields {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 13px;
+}
+
+.celebration-audit-note {
+  margin: 14px 0 0;
+  color: #858391;
+  font-size: 10px;
+}
+
+.celebration-catalog-layout {
+  display: grid;
+  grid-template-columns: minmax(240px, 0.8fr) minmax(0, 1.2fr);
+  align-items: start;
+  gap: 16px;
+}
+
+.celebration-catalog-form {
+  padding: 16px;
+  border: 1px solid #e8e9ed;
+  border-radius: 11px;
+  background: #fbfafc;
+}
+
+.celebration-catalog-active {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  color: #655f70;
+  font-size: 12px;
+}
+
+.celebration-catalog-active input {
+  width: 17px;
+  min-height: 17px;
+}
+
+.celebration-catalog-list ul {
+  display: grid;
+  gap: 8px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.celebration-catalog-list li {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto auto;
+  align-items: center;
+  gap: 10px;
+  padding: 11px 12px;
+  border: 1px solid #eceaf0;
+  border-radius: 9px;
+}
+
+.celebration-catalog-list li > div {
+  display: grid;
+  min-width: 0;
+  gap: 4px;
+}
+
+.celebration-catalog-list li strong {
+  color: #393547;
+  font-size: 12px;
+  overflow-wrap: anywhere;
+}
+
+.celebration-catalog-list li > div > span {
+  color: #858391;
+  font-size: 10px;
+  overflow-wrap: anywhere;
+}
+
+@media (max-width: 1024px) {
+  .celebrations-filters {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+
+  .celebration-card-main {
+    grid-template-columns: minmax(110px, 0.7fr) minmax(145px, 1.3fr) minmax(120px, 0.8fr);
+  }
+
+  .celebration-card-main > .celebration-status,
+  .celebration-card-main > button {
+    grid-row: 2;
+  }
+
+  .celebration-catalog-layout {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+@media (max-width: 760px) {
+  .celebrations-heading,
+  .celebrations-panel-heading {
+    align-items: flex-start;
+  }
+
+  .celebrations-heading {
+    flex-direction: column;
+  }
+
+  .celebrations-heading > .button {
+    width: 100%;
+  }
+
+  .celebrations-panel {
+    padding: 15px;
+  }
+
+  .celebrations-filters {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    padding: 11px;
+  }
+
+  .celebrations-filters .field:first-child {
+    grid-column: 1 / -1;
+  }
+
+  .celebration-card-main {
+    grid-template-columns: minmax(0, 1fr) auto;
+    align-items: start;
+    gap: 9px 12px;
+  }
+
+  .celebration-card-date,
+  .celebration-card-title,
+  .celebration-card-summary {
+    grid-column: 1;
+  }
+
+  .celebration-card-date {
+    grid-row: 1;
+  }
+
+  .celebration-card-title {
+    grid-row: 2;
+  }
+
+  .celebration-card-summary {
+    grid-row: 3;
+  }
+
+  .celebration-card-main > .celebration-status {
+    grid-column: 2;
+    grid-row: 1;
+    justify-self: end;
+  }
+
+  .celebration-card-main > button {
+    grid-column: 1 / -1;
+    width: 100%;
+  }
+
+  .celebration-form-grid,
+  .celebration-assignment-fields {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .celebration-notes-field {
+    grid-column: auto;
+  }
+
+  .celebration-form-actions {
+    align-items: stretch;
+    flex-direction: column-reverse;
+  }
+
+  .celebration-form-actions .button,
+  .celebration-edit-form > .button,
+  .celebration-assignment-form > .button {
+    width: 100%;
+  }
+
+  .celebration-detail-summary {
+    align-items: flex-start;
+    flex-direction: column;
+    gap: 7px;
+  }
+
+  .celebration-detail-actions {
+    align-items: stretch;
+    flex-direction: column;
+  }
+
+  .celebration-detail-actions .button {
+    width: 100%;
+  }
+
+  .celebration-catalog-list li {
+    grid-template-columns: minmax(0, 1fr) auto;
+  }
+
+  .celebration-catalog-list li > .button {
+    grid-column: 1 / -1;
+    width: 100%;
+  }
+
+  .celebrations-pagination {
+    flex-wrap: wrap;
+  }
+
+  .celebrations-pagination span {
+    width: 100%;
+  }
+}
+
+@media (max-width: 420px) {
+  .celebrations-panel {
+    padding: 12px;
+  }
+
+  .celebrations-filters {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .celebrations-filters .field:first-child {
+    grid-column: auto;
+  }
+
+  .celebration-requirement-row {
+    align-items: flex-start;
+    flex-direction: column;
+  }
+
+  .celebration-requirement-count {
+    width: 100%;
+    grid-template-columns: auto minmax(72px, 90px);
+    align-items: center;
+    justify-content: space-between;
+  }
+
+  .celebration-role-heading {
+    flex-direction: column;
+  }
+
+  .celebration-role-heading span {
+    text-align: left;
+  }
+
+  .celebration-assignment-line {
+    grid-template-columns: 50px minmax(0, 1fr) auto;
+    gap: 5px;
+  }
+}

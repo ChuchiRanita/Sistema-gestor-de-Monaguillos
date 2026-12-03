@@ -14,6 +14,104 @@ export interface SessionUser {
   permissions: string[]
 }
 
+export interface CelebrationCatalogItem {
+  id: string
+  name: string
+  description: string | null
+  isActive: boolean
+}
+
+export type CelebrationStatus = 'scheduled' | 'completed' | 'cancelled'
+export type CelebrationAssignmentType = 'titular' | 'suplente'
+
+export interface CelebrationSummary {
+  id: string
+  celebrationTypeId: string
+  typeName: string
+  title: string
+  eventDate: string
+  startTime: string
+  endTime: string | null
+  status: CelebrationStatus
+  roleCount: number
+  requiredPositions: number
+  assignedPositions: number
+  vacantPositions: number
+}
+
+export interface CelebrationAssignment {
+  id: string
+  monaguilloId: string
+  monaguilloName: string
+  roleName: string
+  positionNumber: number
+  assignmentType: CelebrationAssignmentType
+  notes: string | null
+  assignedAt: string
+  updatedAt: string
+  assignedByName: string | null
+  updatedByName: string | null
+}
+
+export interface CelebrationPosition {
+  positionNumber: number
+  titular: CelebrationAssignment | null
+  substitute: CelebrationAssignment | null
+  isVacant: boolean
+}
+
+export interface CelebrationRequirement {
+  id: string
+  roleId: string
+  roleName: string
+  requiredCount: number
+  assignedCount: number
+  vacantCount: number
+  positions: CelebrationPosition[]
+}
+
+export interface CelebrationDetail {
+  id: string
+  celebrationTypeId: string
+  typeName: string
+  title: string
+  eventDate: string
+  startTime: string
+  endTime: string | null
+  notes: string | null
+  status: CelebrationStatus
+  version: number
+  createdAt: string
+  updatedAt: string
+  createdByName: string | null
+  updatedByName: string | null
+  requirements: CelebrationRequirement[]
+  requiredPositions: number
+  assignedPositions: number
+  vacantPositions: number
+}
+
+export interface CelebrationHistoryItem {
+  celebrationId: string
+  eventDate: string
+  title: string
+  typeName: string
+  roleName: string
+  assignmentType: CelebrationAssignmentType
+  positionNumber: number
+  status: CelebrationStatus
+}
+
+export interface PaginatedCelebrationHistory {
+  items: CelebrationHistoryItem[]
+  pagination: {
+    page: number
+    perPage: number
+    total: number
+    pageCount: number
+  }
+}
+
 export interface SessionResponse {
   authenticated: boolean
   user: SessionUser | null
@@ -51,10 +149,107 @@ export interface MonaguilloRecord {
   updatedAt: string
 }
 
+export interface ParticipationPeriod {
+  id: string
+  startDate: string
+  endDate: string | null
+  state: 'current' | 'upcoming' | 'closed' | 'end_unknown'
+}
+
+export interface MassScheduleHistoryPeriod {
+  id: string
+  validFrom: string
+  validTo: string | null
+  state: 'current' | 'upcoming' | 'historical'
+  schedules: Array<{
+    id: string
+    serviceId: string
+    serviceName: string
+    weekday: number
+    serviceTime: string
+    status: string
+  }>
+}
+
+export interface MassScheduleService {
+  id: string
+  name: string
+  description: string | null
+  isActive: boolean
+  createdAt: string
+  updatedAt: string
+}
+
+export interface MassSchedulePeriod {
+  id: string
+  validFrom: string
+  validTo: string | null
+  copyFromPeriodId: string | null
+  state: 'current' | 'upcoming' | 'historical'
+  scheduleCount: number | null
+  monaguilloCount: number | null
+  createdAt: string
+}
+
+export interface MassScheduleAssignment {
+  id: string
+  monaguilloId: string
+  fullName: string
+  monaguilloIsActive: boolean
+  serviceId: string
+  serviceName: string
+  weekday: number | null
+  serviceTime: string | null
+  status: string
+}
+
+export interface MassScheduleMember {
+  id: string
+  fullName: string
+}
+
+export interface MassScheduleFilters {
+  weekday: number | null
+  serviceId: string
+  time: string
+  memberStatus: 'all' | 'active' | 'inactive'
+  search: string
+}
+
+export interface MassScheduleDraftEntry {
+  serviceId: string
+  weekday: number
+  serviceTime: string
+}
+
+export interface MassScheduleMemberChange {
+  monaguilloId: string
+  schedules: MassScheduleDraftEntry[]
+}
+
+export interface CurrentMassSchedule {
+  period: MassSchedulePeriod | null
+  assignments: MassScheduleAssignment[]
+  unassigned: MassScheduleMember[]
+}
+
+function isMassSchedulePeriodState(
+  value: unknown,
+): value is MassSchedulePeriod['state'] {
+  return value === 'current' || value === 'upcoming' || value === 'historical'
+}
+
+function isMassScheduleHistoryState(
+  value: unknown,
+): value is MassScheduleHistoryPeriod['state'] {
+  return value === 'current' || value === 'upcoming' || value === 'historical'
+}
+
 export interface MonaguilloProfile extends MonaguilloRecord {
   birthDate: string | null
   notes: string | null
   photoUrl: string | null
+  participationPeriods: ParticipationPeriod[]
   guardianName?: string | null
   guardianPhone?: string | null
 }
@@ -540,12 +735,24 @@ function isMonaguilloProfile(value: unknown): value is MonaguilloProfile {
     (typeof value.birthDate === 'string' || value.birthDate === null) &&
     (typeof value.notes === 'string' || value.notes === null) &&
     (typeof value.photoUrl === 'string' || value.photoUrl === null) &&
+    Array.isArray(value.participationPeriods) &&
+    value.participationPeriods.every(isParticipationPeriod) &&
     (!('guardianName' in value) ||
       typeof value.guardianName === 'string' ||
       value.guardianName === null) &&
     (!('guardianPhone' in value) ||
       typeof value.guardianPhone === 'string' ||
       value.guardianPhone === null)
+  )
+}
+
+function isParticipationPeriod(value: unknown): value is ParticipationPeriod {
+  return (
+    isRecord(value) &&
+    typeof value.id === 'string' &&
+    typeof value.startDate === 'string' &&
+    (typeof value.endDate === 'string' || value.endDate === null) &&
+    ['current', 'upcoming', 'closed', 'end_unknown'].includes(String(value.state))
   )
 }
 
@@ -880,11 +1087,12 @@ export async function updateMonaguillo(
 export async function setMonaguilloActive(
   monaguilloId: string,
   isActive: boolean,
+  effectiveDate: string,
   csrfToken: string,
 ): Promise<MonaguilloProfile> {
   const payload = await request(
     `/monaguillos/${encodeURIComponent(monaguilloId)}/status`,
-    jsonOptions('PATCH', { isActive }, csrfToken),
+    jsonOptions('PATCH', { isActive, effectiveDate }, csrfToken),
   )
 
   if (!isRecord(payload)) {
@@ -1913,5 +2121,763 @@ export async function getEvaluationHistory(
       total: payload.pagination.total,
       pageCount: payload.pagination.pageCount,
     },
+  }
+}
+
+function readCelebrationCatalogItem(value: unknown): CelebrationCatalogItem {
+  if (
+    !isRecord(value) ||
+    typeof value.id !== 'string' ||
+    typeof value.name !== 'string' ||
+    !(typeof value.description === 'string' || value.description === null) ||
+    typeof value.isActive !== 'boolean'
+  ) {
+    throw new Error('La API devolvió un elemento del catálogo de celebraciones no válido.')
+  }
+  return {
+    id: value.id,
+    name: value.name,
+    description: value.description,
+    isActive: value.isActive,
+  }
+}
+
+function readCelebrationSummary(value: unknown): CelebrationSummary {
+  if (
+    !isRecord(value) ||
+    typeof value.id !== 'string' ||
+    typeof value.celebrationTypeId !== 'string' ||
+    typeof value.typeName !== 'string' ||
+    typeof value.title !== 'string' ||
+    typeof value.eventDate !== 'string' ||
+    typeof value.startTime !== 'string' ||
+    !(typeof value.endTime === 'string' || value.endTime === null) ||
+    (value.status !== 'scheduled' && value.status !== 'completed' && value.status !== 'cancelled') ||
+    typeof value.roleCount !== 'number' ||
+    typeof value.requiredPositions !== 'number' ||
+    typeof value.assignedPositions !== 'number' ||
+    typeof value.vacantPositions !== 'number'
+  ) {
+    throw new Error('La API devolvió una celebración no válida.')
+  }
+  return {
+    id: value.id,
+    celebrationTypeId: value.celebrationTypeId,
+    typeName: value.typeName,
+    title: value.title,
+    eventDate: value.eventDate,
+    startTime: value.startTime,
+    endTime: value.endTime,
+    status: value.status,
+    roleCount: value.roleCount,
+    requiredPositions: value.requiredPositions,
+    assignedPositions: value.assignedPositions,
+    vacantPositions: value.vacantPositions,
+  }
+}
+
+function readCelebrationAssignment(value: unknown): CelebrationAssignment {
+  if (
+    !isRecord(value) ||
+    typeof value.id !== 'string' ||
+    typeof value.monaguilloId !== 'string' ||
+    typeof value.monaguilloName !== 'string' ||
+    typeof value.roleName !== 'string' ||
+    typeof value.positionNumber !== 'number' ||
+    (value.assignmentType !== 'titular' && value.assignmentType !== 'suplente') ||
+    !(typeof value.notes === 'string' || value.notes === null) ||
+    typeof value.assignedAt !== 'string' ||
+    typeof value.updatedAt !== 'string' ||
+    !(typeof value.assignedByName === 'string' || value.assignedByName === null) ||
+    !(typeof value.updatedByName === 'string' || value.updatedByName === null)
+  ) {
+    throw new Error('La API devolvió una asignación de celebración no válida.')
+  }
+  return {
+    id: value.id,
+    monaguilloId: value.monaguilloId,
+    monaguilloName: value.monaguilloName,
+    roleName: value.roleName,
+    positionNumber: value.positionNumber,
+    assignmentType: value.assignmentType,
+    notes: value.notes,
+    assignedAt: value.assignedAt,
+    updatedAt: value.updatedAt,
+    assignedByName: value.assignedByName,
+    updatedByName: value.updatedByName,
+  }
+}
+
+function readCelebrationDetail(value: unknown): CelebrationDetail {
+  if (
+    !isRecord(value) ||
+    typeof value.id !== 'string' ||
+    typeof value.celebrationTypeId !== 'string' ||
+    typeof value.typeName !== 'string' ||
+    typeof value.title !== 'string' ||
+    typeof value.eventDate !== 'string' ||
+    typeof value.startTime !== 'string' ||
+    !(typeof value.endTime === 'string' || value.endTime === null) ||
+    !(typeof value.notes === 'string' || value.notes === null) ||
+    (value.status !== 'scheduled' && value.status !== 'completed' && value.status !== 'cancelled') ||
+    typeof value.version !== 'number' ||
+    typeof value.createdAt !== 'string' ||
+    typeof value.updatedAt !== 'string' ||
+    !(typeof value.createdByName === 'string' || value.createdByName === null) ||
+    !(typeof value.updatedByName === 'string' || value.updatedByName === null) ||
+    !Array.isArray(value.requirements) ||
+    typeof value.requiredPositions !== 'number' ||
+    typeof value.assignedPositions !== 'number' ||
+    typeof value.vacantPositions !== 'number'
+  ) {
+    throw new Error('La API devolvió el detalle de celebración no válido.')
+  }
+  const requirements = value.requirements.map((requirement): CelebrationRequirement => {
+    if (
+      !isRecord(requirement) ||
+      typeof requirement.id !== 'string' ||
+      typeof requirement.roleId !== 'string' ||
+      typeof requirement.roleName !== 'string' ||
+      typeof requirement.requiredCount !== 'number' ||
+      typeof requirement.assignedCount !== 'number' ||
+      typeof requirement.vacantCount !== 'number' ||
+      !Array.isArray(requirement.positions)
+    ) {
+      throw new Error('La API devolvió los puestos requeridos no válidos.')
+    }
+    const positions = requirement.positions.map((position): CelebrationPosition => {
+      if (
+        !isRecord(position) ||
+        typeof position.positionNumber !== 'number' ||
+        !(position.titular === null || isRecord(position.titular)) ||
+        !(position.substitute === null || isRecord(position.substitute)) ||
+        typeof position.isVacant !== 'boolean'
+      ) {
+        throw new Error('La API devolvió un puesto de celebración no válido.')
+      }
+      return {
+        positionNumber: position.positionNumber,
+        titular: position.titular === null ? null : readCelebrationAssignment(position.titular),
+        substitute: position.substitute === null
+          ? null
+          : readCelebrationAssignment(position.substitute),
+        isVacant: position.isVacant,
+      }
+    })
+    return {
+      id: requirement.id,
+      roleId: requirement.roleId,
+      roleName: requirement.roleName,
+      requiredCount: requirement.requiredCount,
+      assignedCount: requirement.assignedCount,
+      vacantCount: requirement.vacantCount,
+      positions,
+    }
+  })
+  return {
+    id: value.id,
+    celebrationTypeId: value.celebrationTypeId,
+    typeName: value.typeName,
+    title: value.title,
+    eventDate: value.eventDate,
+    startTime: value.startTime,
+    endTime: value.endTime,
+    notes: value.notes,
+    status: value.status,
+    version: value.version,
+    createdAt: value.createdAt,
+    updatedAt: value.updatedAt,
+    createdByName: value.createdByName,
+    updatedByName: value.updatedByName,
+    requirements,
+    requiredPositions: value.requiredPositions,
+    assignedPositions: value.assignedPositions,
+    vacantPositions: value.vacantPositions,
+  }
+}
+
+export async function listCelebrationTypes(signal?: AbortSignal): Promise<CelebrationCatalogItem[]> {
+  const payload = await request('/celebrations/types', { signal })
+  if (!isRecord(payload) || !Array.isArray(payload.types)) {
+    throw new Error('La API devolvió una lista de tipos de celebración no válida.')
+  }
+  return payload.types.map(readCelebrationCatalogItem)
+}
+
+export async function saveCelebrationType(
+  typeId: string | null,
+  data: { name: string; description: string | null; isActive?: boolean },
+  csrfToken: string,
+): Promise<CelebrationCatalogItem> {
+  const payload = await request(
+    typeId ? `/celebrations/types/${encodeURIComponent(typeId)}` : '/celebrations/types',
+    jsonOptions(typeId ? 'PATCH' : 'POST', data, csrfToken),
+  )
+  if (!isRecord(payload)) throw new Error('La API no confirmó el tipo de celebración.')
+  return readCelebrationCatalogItem(payload.type)
+}
+
+export async function listCelebrationRoles(signal?: AbortSignal): Promise<CelebrationCatalogItem[]> {
+  const payload = await request('/celebrations/roles', { signal })
+  if (!isRecord(payload) || !Array.isArray(payload.roles)) {
+    throw new Error('La API devolvió una lista de roles no válida.')
+  }
+  return payload.roles.map(readCelebrationCatalogItem)
+}
+
+export async function saveCelebrationRole(
+  roleId: string | null,
+  data: { name: string; description: string | null; isActive?: boolean },
+  csrfToken: string,
+): Promise<CelebrationCatalogItem> {
+  const payload = await request(
+    roleId ? `/celebrations/roles/${encodeURIComponent(roleId)}` : '/celebrations/roles',
+    jsonOptions(roleId ? 'PATCH' : 'POST', data, csrfToken),
+  )
+  if (!isRecord(payload)) throw new Error('La API no confirmó el rol litúrgico.')
+  return readCelebrationCatalogItem(payload.role)
+}
+
+export async function listCelebrations(
+  filters: {
+    search: string
+    status: 'all' | CelebrationStatus
+    typeId: string
+    dateFrom: string
+    dateTo: string
+    page: number
+    perPage: number
+  },
+  signal?: AbortSignal,
+): Promise<{
+  items: CelebrationSummary[]
+  pagination: { page: number; perPage: number; total: number; pageCount: number }
+}> {
+  const query = new URLSearchParams({
+    search: filters.search,
+    status: filters.status,
+    typeId: filters.typeId,
+    dateFrom: filters.dateFrom,
+    dateTo: filters.dateTo,
+    page: String(filters.page),
+    perPage: String(filters.perPage),
+  })
+  const payload = await request(`/celebrations?${query}`, { signal })
+  if (
+    !isRecord(payload) ||
+    !Array.isArray(payload.items) ||
+    !isRecord(payload.pagination) ||
+    typeof payload.pagination.page !== 'number' ||
+    typeof payload.pagination.perPage !== 'number' ||
+    typeof payload.pagination.total !== 'number' ||
+    typeof payload.pagination.pageCount !== 'number'
+  ) {
+    throw new Error('La API devolvió una lista de celebraciones no válida.')
+  }
+  return {
+    items: payload.items.map(readCelebrationSummary),
+    pagination: {
+      page: payload.pagination.page,
+      perPage: payload.pagination.perPage,
+      total: payload.pagination.total,
+      pageCount: payload.pagination.pageCount,
+    },
+  }
+}
+
+export async function createCelebration(
+  data: {
+    celebrationTypeId: string
+    title: string
+    eventDate: string
+    startTime: string
+    endTime: string | null
+    notes: string | null
+    requirements: Array<{ roleId: string; requiredCount: number }>
+  },
+  csrfToken: string,
+): Promise<string> {
+  const payload = await request('/celebrations', jsonOptions('POST', data, csrfToken))
+  if (!isRecord(payload) || !isRecord(payload.celebration) || typeof payload.celebration.id !== 'string') {
+    throw new Error('La API no confirmó la celebración.')
+  }
+  return payload.celebration.id
+}
+
+export async function getCelebration(
+  celebrationId: string,
+  signal?: AbortSignal,
+): Promise<CelebrationDetail> {
+  return readCelebrationDetail(
+    await request(`/celebrations/${encodeURIComponent(celebrationId)}`, { signal }),
+  )
+}
+
+export async function updateCelebration(
+  celebrationId: string,
+  data: {
+    celebrationTypeId: string
+    title: string
+    eventDate: string
+    startTime: string
+    endTime: string | null
+    notes: string | null
+  },
+  csrfToken: string,
+): Promise<void> {
+  await request(
+    `/celebrations/${encodeURIComponent(celebrationId)}`,
+    jsonOptions('PATCH', data, csrfToken),
+  )
+}
+
+export async function setCelebrationStatus(
+  celebrationId: string,
+  status: CelebrationStatus,
+  csrfToken: string,
+): Promise<void> {
+  await request(
+    `/celebrations/${encodeURIComponent(celebrationId)}/status`,
+    jsonOptions('PATCH', { status }, csrfToken),
+  )
+}
+
+export async function updateCelebrationRequirements(
+  celebrationId: string,
+  requirements: Array<{ roleId: string; requiredCount: number }>,
+  csrfToken: string,
+): Promise<void> {
+  await request(
+    `/celebrations/${encodeURIComponent(celebrationId)}/requirements`,
+    jsonOptions('PATCH', { requirements }, csrfToken),
+  )
+}
+
+export async function listEligibleCelebrationMonaguillos(
+  search: string,
+  signal?: AbortSignal,
+): Promise<Array<{ id: string; fullName: string }>> {
+  const query = new URLSearchParams({ search })
+  const payload = await request(`/celebrations/monaguillos?${query}`, { signal })
+  if (!isRecord(payload) || !Array.isArray(payload.items)) {
+    throw new Error('La API devolvió la lista de monaguillos no válida.')
+  }
+  return payload.items.map((item) => {
+    if (!isRecord(item) || typeof item.id !== 'string' || typeof item.fullName !== 'string') {
+      throw new Error('La API devolvió un monaguillo no válido.')
+    }
+    return { id: item.id, fullName: item.fullName }
+  })
+}
+
+export async function createCelebrationAssignment(
+  celebrationId: string,
+  data: {
+    roleId: string
+    positionNumber: number
+    assignmentType: CelebrationAssignmentType
+    monaguilloId: string
+    notes: string | null
+    confirmConflict: boolean
+  },
+  csrfToken: string,
+): Promise<void> {
+  const payload = await request(
+    `/celebrations/${encodeURIComponent(celebrationId)}/assignments`,
+    jsonOptions('POST', data, csrfToken),
+  )
+  if (!isRecord(payload) || typeof payload.assignmentId !== 'string') {
+    throw new Error('La API no confirmó la asignación.')
+  }
+}
+
+export async function removeCelebrationAssignment(
+  celebrationId: string,
+  assignmentId: string,
+  csrfToken: string,
+): Promise<void> {
+  await request(
+    `/celebrations/${encodeURIComponent(celebrationId)}/assignments/${encodeURIComponent(assignmentId)}`,
+    {
+      method: 'DELETE',
+      headers: { 'X-CSRF-Token': csrfToken },
+    },
+  )
+}
+
+export async function getCelebrationHistory(
+  monaguilloId: string,
+  filters: {
+    dateFrom: string
+    dateTo: string
+    typeId: string
+    page: number
+    perPage: number
+  },
+  signal?: AbortSignal,
+): Promise<PaginatedCelebrationHistory> {
+  const query = new URLSearchParams({
+    dateFrom: filters.dateFrom,
+    dateTo: filters.dateTo,
+    typeId: filters.typeId,
+    page: String(filters.page),
+    perPage: String(filters.perPage),
+  })
+  const payload = await request(
+    `/celebrations/monaguillos/${encodeURIComponent(monaguilloId)}/history?${query}`,
+    { signal },
+  )
+  if (
+    !isRecord(payload) ||
+    !Array.isArray(payload.items) ||
+    !isRecord(payload.pagination) ||
+    typeof payload.pagination.page !== 'number' ||
+    typeof payload.pagination.perPage !== 'number' ||
+    typeof payload.pagination.total !== 'number' ||
+    typeof payload.pagination.pageCount !== 'number'
+  ) {
+    throw new Error('La API devolvió el historial de celebraciones no válido.')
+  }
+  const items = payload.items.map((item): CelebrationHistoryItem => {
+    if (
+      !isRecord(item) ||
+      typeof item.celebrationId !== 'string' ||
+      typeof item.eventDate !== 'string' ||
+      typeof item.title !== 'string' ||
+      typeof item.typeName !== 'string' ||
+      typeof item.roleName !== 'string' ||
+      (item.assignmentType !== 'titular' && item.assignmentType !== 'suplente') ||
+      typeof item.positionNumber !== 'number' ||
+      (item.status !== 'scheduled' && item.status !== 'completed' && item.status !== 'cancelled')
+    ) {
+      throw new Error('La API devolvió un registro de historial no válido.')
+    }
+    return {
+      celebrationId: item.celebrationId,
+      eventDate: item.eventDate,
+      title: item.title,
+      typeName: item.typeName,
+      roleName: item.roleName,
+      assignmentType: item.assignmentType,
+      positionNumber: item.positionNumber,
+      status: item.status,
+    }
+  })
+  return {
+    items,
+    pagination: {
+      page: payload.pagination.page,
+      perPage: payload.pagination.perPage,
+      total: payload.pagination.total,
+      pageCount: payload.pagination.pageCount,
+    },
+  }
+}
+
+export async function getMassScheduleHistory(
+  monaguilloId: string,
+  signal?: AbortSignal,
+): Promise<MassScheduleHistoryPeriod[]> {
+  const payload = await request(
+    `/mass-schedules/monaguillos/${encodeURIComponent(monaguilloId)}/history`,
+    { signal },
+  )
+
+  if (!isRecord(payload) || !Array.isArray(payload.periods)) {
+    throw new Error('La API devolvió el historial de horarios no válido.')
+  }
+
+  return payload.periods.map((period): MassScheduleHistoryPeriod => {
+    if (
+      !isRecord(period) ||
+      typeof period.id !== 'string' ||
+      typeof period.validFrom !== 'string' ||
+      (typeof period.validTo !== 'string' && period.validTo !== null) ||
+      !isMassScheduleHistoryState(period.state) ||
+      !Array.isArray(period.schedules)
+    ) {
+      throw new Error('La API devolvió un periodo de horarios no válido.')
+    }
+
+    const schedules = period.schedules.map((schedule) => {
+      if (
+        !isRecord(schedule) ||
+        typeof schedule.id !== 'string' ||
+        typeof schedule.serviceId !== 'string' ||
+        typeof schedule.serviceName !== 'string' ||
+        typeof schedule.weekday !== 'number' ||
+        typeof schedule.serviceTime !== 'string' ||
+        typeof schedule.status !== 'string'
+      ) {
+        throw new Error('La API devolvió un horario no válido.')
+      }
+
+      return {
+        id: schedule.id,
+        serviceId: schedule.serviceId,
+        serviceName: schedule.serviceName,
+        weekday: schedule.weekday,
+        serviceTime: schedule.serviceTime,
+        status: schedule.status,
+      }
+    })
+
+    return {
+      id: period.id,
+      validFrom: period.validFrom,
+      validTo: period.validTo,
+      state: period.state,
+      schedules,
+    }
+  })
+}
+
+function isMassScheduleService(value: unknown): value is MassScheduleService {
+  return (
+    isRecord(value) &&
+    typeof value.id === 'string' &&
+    typeof value.name === 'string' &&
+    (typeof value.description === 'string' || value.description === null) &&
+    typeof value.isActive === 'boolean' &&
+    typeof value.createdAt === 'string' &&
+    typeof value.updatedAt === 'string'
+  )
+}
+
+function readMassScheduleService(value: unknown): MassScheduleService {
+  if (!isMassScheduleService(value)) {
+    throw new Error('La API devolvió un tipo de servicio no válido.')
+  }
+  return value
+}
+
+function isMassSchedulePeriod(value: unknown): value is MassSchedulePeriod {
+  return (
+    isRecord(value) &&
+    typeof value.id === 'string' &&
+    typeof value.validFrom === 'string' &&
+    (typeof value.validTo === 'string' || value.validTo === null) &&
+    (typeof value.copyFromPeriodId === 'string' || value.copyFromPeriodId === null) &&
+    isMassSchedulePeriodState(value.state) &&
+    (typeof value.scheduleCount === 'number' || value.scheduleCount === null) &&
+    (typeof value.monaguilloCount === 'number' || value.monaguilloCount === null) &&
+    typeof value.createdAt === 'string'
+  )
+}
+
+function readMassSchedulePeriod(value: unknown): MassSchedulePeriod {
+  if (!isMassSchedulePeriod(value)) {
+    throw new Error('La API devolvió un periodo de horarios no válido.')
+  }
+  return value
+}
+
+function isMassScheduleAssignment(value: unknown): value is MassScheduleAssignment {
+  return (
+    isRecord(value) &&
+    typeof value.id === 'string' &&
+    typeof value.monaguilloId === 'string' &&
+    typeof value.fullName === 'string' &&
+    typeof value.monaguilloIsActive === 'boolean' &&
+    typeof value.serviceId === 'string' &&
+    typeof value.serviceName === 'string' &&
+    (typeof value.weekday === 'number' || value.weekday === null) &&
+    (typeof value.serviceTime === 'string' || value.serviceTime === null) &&
+    typeof value.status === 'string'
+  )
+}
+
+function readMassScheduleAssignment(value: unknown): MassScheduleAssignment {
+  if (!isMassScheduleAssignment(value)) {
+    throw new Error('La API devolvió una asignación de horario no válida.')
+  }
+  return value
+}
+
+export async function listMassScheduleServices(
+  signal?: AbortSignal,
+): Promise<MassScheduleService[]> {
+  const payload = await request('/mass-schedules/services', { signal })
+  if (!isRecord(payload) || !Array.isArray(payload.services)) {
+    throw new Error('La API devolvió los tipos de servicio no válidos.')
+  }
+  return payload.services.map(readMassScheduleService)
+}
+
+export async function saveMassScheduleService(
+  input: { id?: string; name: string; description: string | null; isActive?: boolean },
+  csrfToken: string,
+): Promise<MassScheduleService> {
+  const serviceId = input.id
+  const isUpdate = serviceId !== undefined
+  const payload = await request(
+    isUpdate
+      ? `/mass-schedules/services/${encodeURIComponent(serviceId)}`
+      : '/mass-schedules/services',
+    jsonOptions(
+      isUpdate ? 'PATCH' : 'POST',
+      isUpdate
+        ? { name: input.name, description: input.description, isActive: input.isActive }
+        : { name: input.name, description: input.description },
+      csrfToken,
+    ),
+  )
+  if (!isRecord(payload)) {
+    throw new Error('La API devolvió una respuesta no válida.')
+  }
+  return readMassScheduleService(payload.service)
+}
+
+export async function listMassSchedulePeriods(
+  signal?: AbortSignal,
+): Promise<MassSchedulePeriod[]> {
+  const payload = await request('/mass-schedules/periods', { signal })
+  if (!isRecord(payload) || !Array.isArray(payload.periods)) {
+    throw new Error('La API devolvió los periodos de horarios no válidos.')
+  }
+  return payload.periods.map(readMassSchedulePeriod)
+}
+
+export async function getCurrentMassSchedule(
+  filters: MassScheduleFilters,
+  signal?: AbortSignal,
+): Promise<CurrentMassSchedule> {
+  const query = new URLSearchParams({
+    weekday: filters.weekday === null ? '' : String(filters.weekday),
+    serviceId: filters.serviceId,
+    time: filters.time,
+    memberStatus: filters.memberStatus,
+    search: filters.search,
+  })
+  const payload = await request(`/mass-schedules?${query}`, { signal })
+  if (
+    !isRecord(payload) ||
+    (payload.period !== null && !isMassSchedulePeriod(payload.period)) ||
+    !Array.isArray(payload.assignments) ||
+    !Array.isArray(payload.unassigned)
+  ) {
+    throw new Error('La API devolvió el horario vigente no válido.')
+  }
+  const unassigned = payload.unassigned.map((member) => {
+    if (!isRecord(member) || typeof member.id !== 'string' || typeof member.fullName !== 'string') {
+      throw new Error('La API devolvió un monaguillo no válido.')
+    }
+    return { id: member.id, fullName: member.fullName }
+  })
+  return {
+    period: payload.period === null ? null : readMassSchedulePeriod(payload.period),
+    assignments: payload.assignments.map(readMassScheduleAssignment),
+    unassigned,
+  }
+}
+
+export async function getMassSchedulePeriod(
+  periodId: string,
+  signal?: AbortSignal,
+): Promise<{ period: MassSchedulePeriod; assignments: MassScheduleAssignment[] }> {
+  const payload = await request(
+    `/mass-schedules/periods/${encodeURIComponent(periodId)}`,
+    { signal },
+  )
+  if (!isRecord(payload) || !Array.isArray(payload.assignments)) {
+    throw new Error('La API devolvió el detalle del periodo no válido.')
+  }
+  return {
+    period: readMassSchedulePeriod(payload.period),
+    assignments: payload.assignments.map(readMassScheduleAssignment),
+  }
+}
+
+export async function listActiveMassScheduleMembers(
+  signal?: AbortSignal,
+): Promise<MassScheduleMember[]> {
+  const payload = await request('/mass-schedules/monaguillos', { signal })
+  if (!isRecord(payload) || !Array.isArray(payload.monaguillos)) {
+    throw new Error('La API devolvió la lista de monaguillos no válida.')
+  }
+  return payload.monaguillos.map((member) => {
+    if (!isRecord(member) || typeof member.id !== 'string' || typeof member.fullName !== 'string') {
+      throw new Error('La API devolvió un monaguillo no válido.')
+    }
+    return { id: member.id, fullName: member.fullName }
+  })
+}
+
+export async function createMassSchedulePeriod(
+  input: {
+    validFrom: string
+    validTo: string | null
+    copyFromPeriodId: string | null
+    changes: MassScheduleMemberChange[]
+  },
+  csrfToken: string,
+): Promise<{ period: MassSchedulePeriod; copiedCount: number; changedMonaguillos: number }> {
+  const payload = await request(
+    '/mass-schedules/periods',
+    jsonOptions('POST', input, csrfToken),
+  )
+  if (
+    !isRecord(payload) ||
+    !isMassSchedulePeriod(payload.period) ||
+    typeof payload.copiedCount !== 'number' ||
+    typeof payload.changedMonaguillos !== 'number'
+  ) {
+    throw new Error('La API devolvió el nuevo periodo no válido.')
+  }
+  return {
+    period: payload.period,
+    copiedCount: payload.copiedCount,
+    changedMonaguillos: payload.changedMonaguillos,
+  }
+}
+
+export async function updateMassSchedulePeriod(
+  periodId: string,
+  input: {
+    validFrom: string
+    validTo: string | null
+    changes: MassScheduleMemberChange[]
+  },
+  csrfToken: string,
+): Promise<{
+  period: MassSchedulePeriod
+  assignments: MassScheduleAssignment[]
+  changedMonaguillos: number
+}> {
+  const payload = await request(
+    `/mass-schedules/periods/${encodeURIComponent(periodId)}`,
+    jsonOptions('PATCH', input, csrfToken),
+  )
+  if (
+    !isRecord(payload) ||
+    !Array.isArray(payload.assignments) ||
+    typeof payload.changedMonaguillos !== 'number'
+  ) {
+    throw new Error('La API devolvió los cambios del periodo en un formato no válido.')
+  }
+  return {
+    period: readMassSchedulePeriod(payload.period),
+    assignments: payload.assignments.map(readMassScheduleAssignment),
+    changedMonaguillos: payload.changedMonaguillos,
+  }
+}
+
+export async function deleteMassSchedulePeriod(
+  periodId: string,
+  csrfToken: string,
+): Promise<void> {
+  const payload = await request(
+    `/mass-schedules/periods/${encodeURIComponent(periodId)}`,
+    {
+      method: 'DELETE',
+      headers: { 'X-CSRF-Token': csrfToken },
+    },
+  )
+  if (
+    !isRecord(payload) ||
+    payload.deleted !== true ||
+    payload.id !== periodId
+  ) {
+    throw new Error('La API no confirmó la eliminación del periodo.')
   }
 }

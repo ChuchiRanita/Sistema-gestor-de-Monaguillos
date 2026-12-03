@@ -19,6 +19,8 @@ import {
 import MonaguillosPage from '../features/monaguillos/MonaguillosPage'
 import AttendancePage from '../features/attendance/AttendancePage'
 import EvaluationPage from '../features/evaluations/EvaluationPage'
+import CelebrationsPage from '../features/celebrations/CelebrationsPage'
+import MassSchedulesPage from '../features/mass-schedules/MassSchedulesPage'
 import { DashboardPage, SectionPlaceholder } from './WorkspacePages'
 import './App.css'
 
@@ -177,6 +179,18 @@ function App() {
         />
       ) : activePage === 'evaluations' ? (
         <EvaluationPage
+          user={appState.user}
+          csrfToken={appState.csrfToken}
+          onSessionExpired={handleSessionExpired}
+        />
+      ) : activePage === 'celebrations' ? (
+        <CelebrationsPage
+          user={appState.user}
+          csrfToken={appState.csrfToken}
+          onSessionExpired={handleSessionExpired}
+        />
+      ) : activePage === 'services' ? (
+        <MassSchedulesPage
           user={appState.user}
           csrfToken={appState.csrfToken}
           onSessionExpired={handleSessionExpired}

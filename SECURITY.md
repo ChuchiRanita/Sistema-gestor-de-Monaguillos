@@ -19,7 +19,10 @@ Los roles existentes en `roles` son Administrador (`administrator`), Coordinador
 | `attendance.read_observations` | Sí | Sí | No |
 | `evaluations.read` | Sí | Sí | Sí |
 | `evaluations.create`, `evaluations.update`, `evaluations.manage_templates`, `evaluations.record_results`, `evaluations.close`, `evaluations.read_observations` | Sí | Sí | No |
-| `celebrations.read`, `celebrations.manage` | Sí | Sí | Solo lectura |
+| `celebrations.read`, `celebrations.read_history` | Sí | Sí | Solo lectura |
+| `celebrations.create`, `celebrations.update`, `celebrations.cancel`, `celebrations.manage_types`, `celebrations.manage_roles`, `celebrations.manage_assignments` | Sí | Sí | No |
+| `mass_schedules.read` | Sí | Sí | Sí |
+| `mass_schedules.manage` | Sí | Sí | No |
 | `catalogs.manage` | Sí | Sí | No |
 | `audit.read` | Sí | No | No |
 
@@ -30,6 +33,10 @@ El backend impone un máximo de cinco cuentas activas. No hay autorregistro. Des
 La migración `202612020006_expand_attendance_workflow.sql` agrega permisos específicos de asistencia para Administrador y Coordinador; Consulta conserva solo lectura. `attendance.read_observations` controla la inclusión de observaciones individuales en los detalles y el historial, y el backend rechaza también intentos de modificarlas sin ese permiso. `attendance.manage` permanece como permiso preexistente, pero las operaciones del módulo usan los permisos específicos.
 
 La migración `202612020007_expand_evaluation_workflow.sql` agrega permisos granulares de evaluaciones para Administrador y Coordinador; Consulta conserva `evaluations.read`. `evaluations.manage` es un permiso heredado y no sustituye los permisos nuevos. Las respuestas cualitativas y las observaciones individuales solo se devuelven o aceptan con `evaluations.read_observations`; el backend vuelve a validar el tipo y el rango de cada respuesta. Cerrar una aplicación impide editar participantes, metadatos o resultados hasta su reapertura por una cuenta con `evaluations.close`.
+
+La migración `202612030001_expand_celebration_assignments.sql` agrega `celebrations.create`, `celebrations.update`, `celebrations.cancel`, `celebrations.manage_types`, `celebrations.manage_roles`, `celebrations.manage_assignments` y `celebrations.read_history`. Las operaciones mutantes requieren el permiso correspondiente y CSRF. El endpoint de historial requiere además `monaguillos.read`. Asignar a una persona a otro puesto, incluso del mismo rol, requiere confirmación explícita; el backend vuelve a validar esa confirmación. Una persona no puede ocupar como titular y suplente el mismo puesto. Solo monaguillos activos pueden asignarse. La finalización o cancelación impide cambios ordinarios a requisitos y asignaciones; no existe borrado físico de eventos ni asignaciones.
+
+La migración `202612030002_add_mass_schedule_periods.sql` agrega `mass_schedules.read` y `mass_schedules.manage`. Las consultas y modificaciones de horarios requieren estos permisos; las operaciones sobre horarios/participantes también verifican `monaguillos.read`. Las altas o ediciones de catálogos y periodos requieren CSRF. La baja/reactivación de expedientes sigue bajo `monaguillos.manage_status` y registra la fecha efectiva en el historial de participación; cerrar horarios asociados ocurre en la misma transacción.
 
 ## Autenticación y sesiones
 
@@ -72,7 +79,7 @@ La migración `202612020007_expand_evaluation_workflow.sql` agrega permisos gran
 
 ## Auditoría
 
-Registrar actor, fecha/hora, acción, entidad afectada y cambio mínimo necesario para operaciones relevantes: cambios de expediente, servicios, disponibilidad, marcas de asistencia, evaluaciones, eventos/asignaciones, permisos y decisiones de importación. Registrar también rechazos/conflictos de sincronización cuando ayuden a resolverlos.
+Registrar actor, fecha/hora, acción, entidad afectada y cambio mínimo necesario para operaciones relevantes: cambios de expediente, tipos/periodos/horarios de misa, disponibilidad, marcas de asistencia, evaluaciones, eventos/asignaciones, permisos y decisiones de importación. Registrar también rechazos/conflictos de sincronización cuando ayuden a resolverlos.
 
 La auditoría es append-only para operadores normales. No guardar hashes de contraseña, contraseñas, cookies, tokens, contenido excesivo ni datos personales que no se requieren para explicar el cambio. El acceso a auditoría se limita al Administrador. Una cuenta desactivada no se borra si es necesaria para atribuir eventos anteriores.
 
@@ -101,7 +108,7 @@ El diagnóstico de base de datos (`GET /api/health/database`) requiere el secret
 | `GET` | `/api/monaguillos/{id}` | Requiere `monaguillos.read`; incluye tutor solo con `monaguillos.read_contact`. |
 | `POST` | `/api/monaguillos` | Requiere `monaguillos.create` y token CSRF. |
 | `PATCH` | `/api/monaguillos/{id}` | Requiere `monaguillos.update` y token CSRF; valida los campos en servidor. |
-| `PATCH` | `/api/monaguillos/{id}/status` | Requiere `monaguillos.manage_status` y token CSRF. |
+| `PATCH` | `/api/monaguillos/{id}/status` | Requiere `monaguillos.manage_status` y token CSRF; acepta fecha efectiva opcional para baja/reactivación. |
 | `GET` | `/api/monaguillos/{id}/photo` | Requiere `monaguillos.read_photo`; respuesta privada sin caché. |
 | `POST` | `/api/monaguillos/{id}/photo` | Requiere `monaguillos.update` y token CSRF; valida formato, tamaño y dimensiones. |
 | `DELETE` | `/api/monaguillos/{id}/photo` | Requiere `monaguillos.update` y token CSRF. |
@@ -132,10 +139,38 @@ El diagnóstico de base de datos (`GET /api/health/database`) requiere el secret
 | `GET` | `/api/evaluations/monaguillos` | Requiere `evaluations.read` y `monaguillos.read`; lista expedientes activos para selección. |
 | `GET` | `/api/evaluations/monaguillos/{monaguilloId}/history` | Requiere `evaluations.read` y `monaguillos.read`; filtros por fechas y tipo, observaciones protegidas. |
 | `GET` | `/api/evaluations/statistics` | Requiere `evaluations.read`; promedios separados por versión de plantilla. |
+| `GET` | `/api/celebrations/types` | Requiere `celebrations.read`. |
+| `POST` / `PATCH` | `/api/celebrations/types[/{id}]` | Requiere `celebrations.manage_types` y token CSRF. |
+| `GET` | `/api/celebrations/roles` | Requiere `celebrations.read`. |
+| `POST` / `PATCH` | `/api/celebrations/roles[/{id}]` | Requiere `celebrations.manage_roles` y token CSRF. |
+| `GET` | `/api/celebrations` | Requiere `celebrations.read`; admite filtros por texto, fecha, tipo y estado. |
+| `POST` | `/api/celebrations` | Requiere `celebrations.create` y token CSRF. |
+| `GET` | `/api/celebrations/{id}` | Requiere `celebrations.read` y `monaguillos.read`. |
+| `PATCH` | `/api/celebrations/{id}` | Requiere `celebrations.update` y token CSRF. |
+| `PATCH` | `/api/celebrations/{id}/status` | Requiere `celebrations.update` para completar o `celebrations.cancel` para cancelar, más CSRF. |
+| `PATCH` | `/api/celebrations/{id}/requirements` | Requiere `celebrations.update` y token CSRF. |
+| `POST` | `/api/celebrations/{id}/assignments` | Requiere `celebrations.manage_assignments` y token CSRF. |
+| `DELETE` | `/api/celebrations/{id}/assignments/{assignmentId}` | Retiro lógico; requiere `celebrations.manage_assignments` y token CSRF. |
+| `GET` | `/api/celebrations/monaguillos` | Requiere `celebrations.read` y `monaguillos.read`. |
+| `GET` | `/api/celebrations/monaguillos/{monaguilloId}/history` | Requiere `celebrations.read_history` y `monaguillos.read`. |
+| `GET` | `/api/mass-schedules/services` | Requiere `mass_schedules.read`. |
+| `POST` / `PATCH` | `/api/mass-schedules/services[/{id}]` | Requiere `mass_schedules.manage` y token CSRF. |
+| `GET` | `/api/mass-schedules/periods` | Requiere `mass_schedules.read`. |
+| `POST` | `/api/mass-schedules/periods` | Requiere `mass_schedules.manage`, `monaguillos.read` y token CSRF. |
+| `PATCH` | `/api/mass-schedules/periods/{id}` | Requiere `mass_schedules.manage`, `monaguillos.read` y token CSRF; registra los cambios en auditoría y conserva las asignaciones retiradas. |
+| `DELETE` | `/api/mass-schedules/periods/{id}` | Requiere `mass_schedules.manage` y token CSRF; solo permite eliminar periodos sin horarios ni periodos dependientes. |
+| `GET` | `/api/mass-schedules/periods/{id}` | Requiere `mass_schedules.read` y `monaguillos.read`. |
+| `GET` | `/api/mass-schedules` | Requiere `mass_schedules.read` y `monaguillos.read`; admite filtros de consulta. |
+| `GET` | `/api/mass-schedules/monaguillos` | Requiere `mass_schedules.read` y `monaguillos.read`. |
+| `GET` | `/api/mass-schedules/monaguillos/{monaguilloId}/history` | Requiere `mass_schedules.read` y `monaguillos.read`. |
 
 Las sesiones cerradas no aceptan cambios de datos, participantes ni marcas hasta ser reabiertas por una cuenta con `attendance.close`. El registro inicial de participantes conserva Pendiente; no se marca automáticamente presente ni ausente.
 
 Las aplicaciones cerradas no aceptan modificaciones hasta ser reabiertas con `evaluations.close`. Los snapshots históricos incluyen criterios y nombres de tipo/plantilla. El registro de auditoría no almacena respuestas ni observaciones textuales.
+
+Las celebraciones completadas o canceladas no aceptan cambios ordinarios de requisitos o asignaciones. Los nombres de tipo, rol y monaguillo quedan conservados en snapshots; las asignaciones retiradas se archivan lógicamente.
+
+Los horarios de misa guardan snapshots del tipo de servicio y son independientes de roles/asignaciones de celebraciones. Un tipo desactivado no se borra y los historiales siguen mostrando el nombre guardado. Al reactivar un monaguillo no se reactivan sus horarios anteriores. Al editar un periodo, los horarios que se retiran quedan inactivos para conservarlos en el historial y cada cambio se registra en `audit_log`. La API rechaza eliminar periodos que todavía tengan filas de horario o que sirvan de referencia a otro periodo; esos periodos se conservan y se pueden corregir mediante edición.
 
 Las fotografías se guardan fuera del webroot con nombre UUID y permisos restrictivos. Solo se aceptan JPG, PNG y WebP, hasta 2 MB y 6000 px por lado. El despliegue debe proteger también los logs y respaldos; la tabla `monaguillos` conserva metadatos, no bytes de imagen. Los expedientes se desactivan en vez de eliminarse para conservar relaciones e historial.
 
