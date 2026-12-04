@@ -48,6 +48,7 @@ Navegador en Android / iOS / computadora
 - Las escrituras que afecten varios registros usan transacciones MariaDB. Las excepciones se registran de forma segura y se devuelven como respuestas de error coherentes, sin filtrar consultas, rutas del servidor ni secretos.
 - La autenticación propuesta usa sesiones PHP del lado servidor y cookies seguras de mismo origen, no tokens persistentes en `localStorage`.
 - `BackupAdministration` exporta tablas InnoDB mediante PDO y guarda un archivo `tar.gz` con las fotos y migraciones en almacenamiento privado. No usa comandos de sistema, `mysqldump`, SSH ni Cron; la restauración es manual y no se ejecuta desde la API.
+- Las fotografías y los respaldos usan el directorio absoluto `APP_STORAGE_PATH`, obligatorio y exclusivo por instalación; sus subdirectorios son `monaguillos/` y `backups/`. El backend rechaza rutas dentro del webroot.
 
 ### Base de datos
 
@@ -122,14 +123,14 @@ La estrategia descrita a continuación es futura y no forma parte de la PWA inst
 5. Mantener credenciales locales fuera del repositorio. PHP carga `backend/.env` si existe y permite que las variables del proceso tengan prioridad; el archivo real permanece excluido de Git.
 6. Crear la base local mediante `backend/bin/create-database.php` si la cuenta configurada tiene privilegio `CREATE DATABASE`, y aplicar los archivos de `database/migrations` explícitamente desde CLI.
 
-La migración inicial utiliza tipos y sentencias comunes a MySQL 8.4 y MariaDB, fija `utf8mb4_unicode_ci` y evita JSON nativo, collations exclusivas de MySQL, columnas generadas y sintaxis específica de una sola variante. Esto permite probar parte del SQL localmente, pero no sustituye ejecutar las migraciones y validar claves foráneas en la versión real de MariaDB de NEUBOX, que aún debe confirmarse.
+La migración inicial utiliza tipos y sentencias comunes a MySQL 8.4 y MariaDB, fija `utf8mb4_unicode_ci` y evita JSON nativo, collations exclusivas de MySQL, columnas generadas y sintaxis específica de una sola variante. NEUBOX confirmó MariaDB 11.4.13, pero ejecutar las migraciones y validar claves foráneas en esa versión sigue pendiente; la inspección estática no certifica compatibilidad.
 
 ## Producción en NEUBOX
 
 - Compilar Vite y subir solo los activos estáticos de producción junto al punto de entrada PHP de la API.
 - Usar PHP 8.2+ y MariaDB/InnoDB del plan contratado; la aplicación no requiere Node.js persistente, contenedores, Cron Jobs o servicios adicionales.
 - La función de respaldo requiere las extensiones PHP `PharData` y `zlib`; en el equipo local ambas están disponibles, pero debe comprobarse en NEUBOX. El backend rechaza la operación si faltan.
-- Mantener `backend/storage/backups` y `backend/storage/monaguillos` fuera del `DOCUMENT_ROOT` real. El backend comprueba esa condición y no crea ni sirve respaldos cuando el almacenamiento queda expuesto al webroot.
+- Configurar `APP_STORAGE_PATH` con una ruta absoluta, privada y única para la instalación; no compartirla con pruebas u otras instalaciones. Para conservar datos existentes, configurar la ruta actual antes del despliegue, sin mover fotos ni respaldos.
 - Servir el frontend y `/api` por HTTPS bajo el mismo dominio/origen cuando el panel de NEUBOX lo permita.
 - Mantener el código privado de PHP y la configuración sensible fuera del directorio web público si el hosting permite esa disposición. Si no, el directorio público debe contener solo el punto de entrada y archivos necesarios, con acceso HTTP bloqueado a configuración y código interno.
 - Configurar la conexión a MariaDB mediante variables de entorno o el mecanismo privado equivalente del panel. No incluir contraseñas en Git ni en el bundle de Vite.

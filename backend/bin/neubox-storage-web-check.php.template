@@ -1,0 +1,184 @@
+<?php
+
+declare(strict_types=1);
+
+const TOKEN_SHA256 = 'REPLACE_WITH_64_HEX_SHA256_HASH';
+const CANDIDATE_DIRECTORY = '/home/chichuas/monaguillos-storage';
+const EXPECTED_DOCUMENT_ROOT = '/home/chichuas/public_html';
+const EXPECTED_HOST = 'chichuasa-chicome.com.mx';
+
+ini_set('display_errors', '0');
+error_reporting(0);
+
+header('Content-Type: application/json; charset=utf-8');
+header('Cache-Control: no-store, private');
+header('Pragma: no-cache');
+header('X-Content-Type-Options: nosniff');
+header('Referrer-Policy: no-referrer');
+header("Content-Security-Policy: default-src 'none'; frame-ancestors 'none'");
+
+function finish(int $status, array $response, bool $removeChecker = false): never
+{
+    if ($removeChecker) {
+        $response['checkerRemoved'] = @unlink(__FILE__);
+    }
+
+    http_response_code($status);
+    echo json_encode($response, JSON_THROW_ON_ERROR);
+    exit;
+}
+
+$isHttps = strtolower((string) ($_SERVER['HTTPS'] ?? '')) === 'on'
+    || (string) ($_SERVER['SERVER_PORT'] ?? '') === '443';
+$requestHost = strtolower((string) ($_SERVER['HTTP_HOST'] ?? ''));
+$token = (string) ($_SERVER['HTTP_X_STORAGE_CHECK_TOKEN'] ?? '');
+$tokenHashIsConfigured = preg_match('/^[a-f0-9]{64}$/', TOKEN_SHA256) === 1;
+
+if (
+    !$isHttps
+    || $requestHost !== EXPECTED_HOST
+    || ($_SERVER['REQUEST_METHOD'] ?? '') !== 'POST'
+    || (string) ($_SERVER['QUERY_STRING'] ?? '') !== ''
+    || $tokenHashIsConfigured === false
+    || preg_match('/^[A-Za-z0-9_-]{43}$/', $token) !== 1
+    || !hash_equals(TOKEN_SHA256, hash('sha256', $token))
+) {
+    finish(404, ['error' => 'Not found']);
+}
+
+$result = [
+    'candidateDirectory' => 'unavailable',
+    'phpCanCreateDirectory' => false,
+    'phpCanWriteReadDeleteProbe' => false,
+    'probeDeleted' => null,
+    'createdDirectoryRemoved' => null,
+];
+$directoryCreated = false;
+$probeCreated = false;
+$probePath = null;
+$probeHandle = null;
+
+try {
+    $documentRoot = @realpath(EXPECTED_DOCUMENT_ROOT);
+    $requestDocumentRoot = @realpath((string) ($_SERVER['DOCUMENT_ROOT'] ?? ''));
+    $probeName = 'neubox-storage-probe-' . bin2hex(random_bytes(16)) . '.tmp';
+    $probeContents = random_bytes(32);
+
+    if (
+        $documentRoot !== false
+        && $requestDocumentRoot !== false
+        && $requestDocumentRoot === $documentRoot
+        && !is_link(CANDIDATE_DIRECTORY)
+    ) {
+        $directoryInitiallyExists = @is_dir(CANDIDATE_DIRECTORY);
+        $directoryUsable = $directoryInitiallyExists;
+
+        if (!@file_exists(CANDIDATE_DIRECTORY) && !$directoryInitiallyExists) {
+            $parentPath = @realpath(dirname(CANDIDATE_DIRECTORY));
+
+            if ($parentPath !== false) {
+                $parentPrefix = rtrim($parentPath, "\\/") . DIRECTORY_SEPARATOR;
+                $documentRootPrefix = rtrim($documentRoot, "\\/") . DIRECTORY_SEPARATOR;
+                $parentIsPublic = str_starts_with(
+                    strtolower($parentPrefix),
+                    strtolower($documentRootPrefix),
+                );
+
+                if (!$parentIsPublic && @mkdir(CANDIDATE_DIRECTORY, 0700)) {
+                    $directoryCreated = true;
+                    $directoryUsable = @is_dir(CANDIDATE_DIRECTORY);
+                } elseif (@is_dir(CANDIDATE_DIRECTORY)) {
+                    $directoryUsable = true;
+                }
+            }
+        } elseif (@file_exists(CANDIDATE_DIRECTORY) && !$directoryInitiallyExists) {
+            $directoryUsable = false;
+        }
+
+        if ($directoryUsable && !is_link(CANDIDATE_DIRECTORY)) {
+            $directoryRealPath = @realpath(CANDIDATE_DIRECTORY);
+
+            if ($directoryRealPath !== false) {
+                $directoryPrefix = rtrim($directoryRealPath, "\\/") . DIRECTORY_SEPARATOR;
+                $documentRootPrefix = rtrim($documentRoot, "\\/") . DIRECTORY_SEPARATOR;
+                $directoryIsPublic = str_starts_with(
+                    strtolower($directoryPrefix),
+                    strtolower($documentRootPrefix),
+                );
+
+                if (!$directoryIsPublic) {
+                    $result['candidateDirectory'] = $directoryInitiallyExists
+                        ? 'already_existed'
+                        : ($directoryCreated ? 'created_by_test' : 'available');
+                    $result['phpCanCreateDirectory'] = $directoryInitiallyExists
+                        ? null
+                        : $directoryCreated;
+
+                    $probePath = $directoryRealPath . DIRECTORY_SEPARATOR . $probeName;
+                    $probeHandle = @fopen($probePath, 'x+b');
+                    $probeCreated = is_resource($probeHandle);
+
+                    if ($probeCreated) {
+                        $offset = 0;
+                        $contentsLength = strlen($probeContents);
+
+                        while ($offset < $contentsLength) {
+                            $written = @fwrite($probeHandle, substr($probeContents, $offset));
+
+                            if (!is_int($written) || $written < 1) {
+                                break;
+                            }
+
+                            $offset += $written;
+                        }
+
+                        $writeSucceeded = $offset === $contentsLength
+                            && @fflush($probeHandle)
+                            && @rewind($probeHandle);
+                        $readContents = $writeSucceeded
+                            ? @fread($probeHandle, $contentsLength)
+                            : false;
+                        $probeReadWrite = is_string($readContents)
+                            && hash_equals($probeContents, $readContents);
+                        fclose($probeHandle);
+                        $probeHandle = null;
+
+                        $result['probeDeleted'] = @unlink($probePath);
+                        $result['phpCanWriteReadDeleteProbe'] = $probeReadWrite
+                            && $result['probeDeleted'];
+
+                        if (!$result['probeDeleted']) {
+                            $result['probeFile'] = basename($probePath);
+                        } else {
+                            $probeCreated = false;
+                        }
+                    }
+
+                }
+            }
+        }
+    }
+
+    if ($directoryCreated && !$probeCreated) {
+        $result['createdDirectoryRemoved'] = @rmdir(CANDIDATE_DIRECTORY);
+    }
+} catch (Throwable) {
+    if (is_resource($probeHandle)) {
+        fclose($probeHandle);
+    }
+    if ($probeCreated && is_string($probePath)) {
+        $result['probeDeleted'] = @unlink($probePath);
+
+        if ($result['probeDeleted']) {
+            $probeCreated = false;
+        } else {
+            $result['probeFile'] = basename($probePath);
+        }
+    }
+    if ($directoryCreated && !$probeCreated) {
+        $result['createdDirectoryRemoved'] = @rmdir(CANDIDATE_DIRECTORY);
+    }
+    $result['candidateDirectory'] = 'unavailable';
+}
+
+finish(200, $result, true);

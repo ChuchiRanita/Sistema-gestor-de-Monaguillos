@@ -8,7 +8,7 @@ Aplicación web administrativa para la coordinación de monaguillos. Incluye fro
 - Laragon 8.9.0 con PHP CLI 8.3.37 en este equipo (el código PHP debe seguir siendo compatible con PHP 8.2).
 - PHP debe tener habilitado `pdo_mysql`.
 - El motor local detectado es MySQL Community Server 8.4.3, no MariaDB. La conexión y las migraciones locales se verificaron contra esta versión; inicia MySQL desde Laragon antes de usar la aplicación.
-- El hosting NEUBOX usará MariaDB; su versión todavía debe confirmarse.
+- El hosting NEUBOX confirmó MariaDB 11.4.13; la compatibilidad SQL aún no se ha probado directamente en ese motor.
 
 ## Iniciar el backend PHP
 
@@ -36,7 +36,7 @@ El endpoint no requiere base de datos. Para comprobarlo directamente abre <http:
    notepad backend\.env
    ```
 
-   Configura `DB_HOST`, `DB_PORT`, `DB_DATABASE`, `DB_USERNAME` y `DB_PASSWORD` con valores locales. `DB_USERNAME`/`DB_PASSWORD` son para la aplicación y solo deben tener permisos sobre su base. `DB_CREATE_USERNAME`/`DB_CREATE_PASSWORD` son temporales para crear la base y deben pertenecer a una cuenta con permiso `CREATE DATABASE`. No uses los valores ficticios del ejemplo como credenciales reales. Configura también `DIAGNOSTICS_TOKEN` con un valor aleatorio privado.
+   Configura `DB_HOST`, `DB_PORT`, `DB_DATABASE`, `DB_USERNAME` y `DB_PASSWORD` con valores locales. `DB_USERNAME`/`DB_PASSWORD` son para la aplicación y solo deben tener permisos sobre su base. `DB_CREATE_USERNAME`/`DB_CREATE_PASSWORD` son temporales para crear la base y deben pertenecer a una cuenta con permiso `CREATE DATABASE`. Configura también `DIAGNOSTICS_TOKEN` con un valor aleatorio privado y `APP_STORAGE_PATH` como ruta absoluta privada, exclusiva de esta instalación y fuera del webroot. Para conservar fotos y respaldos existentes, usa como valor la ruta absoluta de la carpeta `backend/storage`; no compartas esa ruta con pruebas u otras instalaciones.
 
 3. Crea la base automáticamente:
 
@@ -293,4 +293,4 @@ El directorio `database/migrations/` contiene el esquema versionado; las migraci
 | `GET` | `/api/mass-schedules/periods/{id}` | Consulta un periodo histórico; requiere `mass_schedules.read`. |
 | `GET` | `/api/mass-schedules/monaguillos/{monaguilloId}/history` | Consulta horarios anteriores del expediente; requiere `mass_schedules.read`. |
 
-Roles iniciales: Administrador, Coordinador y Consulta. Expedientes está habilitado para Administrador y Coordinador; Consulta tiene lectura de datos básicos, sin contacto del tutor ni fotografías. El servidor aplica los permisos; la interfaz solo oculta opciones no autorizadas y no sustituye esa validación. Las imágenes se guardan en `backend/storage/monaguillos`, fuera del webroot. El backend envía respuestas JSON también para rutas inexistentes y métodos no permitidos. Las credenciales reales van en `backend/.env`, excluido de Git; `backend/.env.example` solo contiene valores ficticios.
+Roles iniciales: Administrador, Coordinador y Consulta. Expedientes está habilitado para Administrador y Coordinador; Consulta tiene lectura de datos básicos, sin contacto del tutor ni fotografías. El servidor aplica los permisos; la interfaz solo oculta opciones no autorizadas y no sustituye esa validación. Las imágenes y respaldos se guardan bajo `APP_STORAGE_PATH`, fuera del webroot y en una ruta exclusiva por instalación. El backend envía respuestas JSON también para rutas inexistentes y métodos no permitidos. Las credenciales reales van en `backend/.env`, excluido de Git; `backend/.env.example` solo contiene valores ficticios.

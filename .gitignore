@@ -9,9 +9,11 @@ frontend/dist/
 .env
 .env.*
 !.env.example
+!.env.neubox.example
 **/.env
 **/.env.*
 !**/.env.example
+!**/.env.neubox.example
 
 # Local data and the source workbook may contain personal information
 /Copia de Expediente de monaguillos.xlsx

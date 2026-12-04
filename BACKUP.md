@@ -4,14 +4,14 @@
 
 La aplicación permite que el Administrador cree, consulte, descargue y elimine respaldos manuales desde **Configuración → Respaldos**. No requiere Cron Jobs, SSH, `mysqldump`, `exec`, `shell_exec` ni servicios externos. La restauración es deliberadamente manual: la aplicación no importa archivos ni reemplaza automáticamente la base de datos o las fotografías.
 
-El mecanismo local usa PDO para exportar las tablas InnoDB y `PharData` con `zlib` para crear un archivo `tar.gz`. En el equipo de desarrollo se comprobó que PHP incluye `PharData` y `zlib`; `ZipArchive` no está disponible. Las extensiones, permisos, tiempo máximo y espacio de almacenamiento de NEUBOX todavía deben confirmarse. Si falta una capacidad requerida o la carpeta no puede mantenerse privada, la API rechaza la operación.
+El mecanismo local usa PDO para exportar las tablas InnoDB y `PharData` con `zlib` para crear un archivo `tar.gz`. En el equipo de desarrollo se comprobó que PHP incluye `PharData` y `zlib`; `ZipArchive` no está disponible. NEUBOX reportó activas `Phar` y `zlib`; su disponibilidad efectiva desde PHP web/CLI, permisos, tiempo máximo y espacio de almacenamiento todavía deben comprobarse. Si falta una capacidad requerida o la carpeta no puede mantenerse privada, la API rechaza la operación.
 
 ## Contenido de un respaldo
 
 Cada `respaldo-<UUID>.tar.gz` contiene:
 
 - `database.sql`: estructura, índices, restricciones y datos de todas las tablas InnoDB de la base. Incluye cuentas, roles y permisos, expedientes, asistencia, evaluaciones, celebraciones, horarios, configuración, auditoría y `schema_migrations`.
-- `photos/<UUID>`: todas las fotografías encontradas en `backend/storage/monaguillos`, con su nombre UUID. Se comprueba que las referencias guardadas en los expedientes tengan su archivo.
+- `photos/<UUID>`: todas las fotografías encontradas en `${APP_STORAGE_PATH}/monaguillos`, con su nombre UUID. Se comprueba que las referencias guardadas en los expedientes tengan su archivo.
 - `migrations/`: copias de los archivos SQL de migración usados por el proyecto.
 - `manifest.json`: versión del formato, fecha, ID, conteos y última migración aplicada.
 
@@ -23,8 +23,10 @@ La aplicación actual no usa vistas, triggers ni procedimientos almacenados. Si 
 
 ## Ubicación y acceso
 
-- Archivos: `backend/storage/backups/`.
-- Fotografías: `backend/storage/monaguillos/`.
+- Respaldos: `${APP_STORAGE_PATH}/backups/`.
+- Fotografías: `${APP_STORAGE_PATH}/monaguillos/`.
+- `APP_STORAGE_PATH` es obligatorio, debe ser una ruta absoluta fuera del directorio público y debe ser única para cada instalación. No reutilices el mismo valor en producción, pruebas u otra instalación.
+- Para conservar archivos de una instalación existente, configura `APP_STORAGE_PATH` con la ruta absoluta de su carpeta actual `backend/storage`; no muevas los archivos como parte de este cambio.
 - Las carpetas deben quedar fuera del `DOCUMENT_ROOT` real y de `backend/public`. PHP verifica esa condición antes de operar.
 - La lista y las descargas solo están disponibles con sesión y permiso `backups.manage`, asignado únicamente al Administrador. Las operaciones de escritura también requieren CSRF.
 - Las descargas pasan por la API autenticada; no uses enlaces públicos ni copies el archivo a `public_html`.
@@ -70,7 +72,8 @@ Si el panel no permite crear una base de reemplazo, importar el archivo completo
 
 - No hay rotación ni borrado automático. No requiere procesos programados.
 - La creación es una solicitud HTTP síncrona con un límite de tiempo interno de aproximadamente 110 segundos; el servidor del hosting puede imponer un límite menor. Bases grandes podrían no caber en el tiempo o espacio permitido.
-- La creación del `tar.gz` requiere `PharData` y `zlib`. La compatibilidad real de NEUBOX no está confirmada; no cambies el diseño para depender de comandos de sistema sin autorización.
+- La creación del `tar.gz` requiere `PharData` y `zlib`. NEUBOX reportó ambas extensiones activas, pero la operacion aún no se ha probado en el hosting; no cambies el diseño para depender de comandos de sistema sin autorización.
+- Configura `APP_STORAGE_PATH` por separado en cada entorno. Una base de datos de pruebas debe usar una carpeta privada distinta y vacía; no copies el valor de producción.
 - El límite de importación del panel, el tamaño máximo de archivo, el espacio privado disponible y la extracción de `tar.gz` deben confirmarse con NEUBOX.
 - Un respaldo no recupera cambios posteriores a su fecha; no se presupone que existan binlogs o recuperación punto-en-tiempo.
 - Como pauta inicial, crea una copia semanal y otra antes y después de cambios importantes. Ajusta la frecuencia a la cantidad de trabajo que la coordinación acepta poder perder.

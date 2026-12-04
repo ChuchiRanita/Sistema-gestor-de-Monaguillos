@@ -19,6 +19,7 @@ final class BackupAdministration
     private const MAX_BUILD_SECONDS = 110;
 
     private readonly string $backendRoot;
+    private readonly string $storageDirectory;
     private readonly string $backupDirectory;
     private readonly string $photoDirectory;
     private readonly string $migrationDirectory;
@@ -27,14 +28,12 @@ final class BackupAdministration
     public function __construct(
         private readonly PDO $connection,
         string $backendRoot,
+        string $storageRoot,
     ) {
         $this->backendRoot = rtrim($backendRoot, DIRECTORY_SEPARATOR);
-        $this->backupDirectory = $this->backendRoot
-            . DIRECTORY_SEPARATOR . 'storage'
-            . DIRECTORY_SEPARATOR . 'backups';
-        $this->photoDirectory = $this->backendRoot
-            . DIRECTORY_SEPARATOR . 'storage'
-            . DIRECTORY_SEPARATOR . 'monaguillos';
+        $this->storageDirectory = rtrim($storageRoot, "\\/");
+        $this->backupDirectory = $this->storageDirectory . DIRECTORY_SEPARATOR . 'backups';
+        $this->photoDirectory = $this->storageDirectory . DIRECTORY_SEPARATOR . 'monaguillos';
         $this->migrationDirectory = dirname($this->backendRoot)
             . DIRECTORY_SEPARATOR . 'database'
             . DIRECTORY_SEPARATOR . 'migrations';
@@ -963,53 +962,15 @@ final class BackupAdministration
 
     private function ensureBackupDirectory(): void
     {
-        $storageDirectory = $this->backendRoot . DIRECTORY_SEPARATOR . 'storage';
-        if (is_link($storageDirectory) || is_link($this->backupDirectory)) {
-            throw new RuntimeException('Backup storage must not use symbolic links.');
-        }
-        if (!is_dir($storageDirectory) && !@mkdir($storageDirectory, 0700, true)) {
-            throw new RuntimeException('Unable to create private storage.');
-        }
-        if (!is_dir($this->backupDirectory) && !@mkdir($this->backupDirectory, 0700)) {
-            throw new RuntimeException('Unable to create private backup storage.');
-        }
+        PrivateStorageDirectory::ensure($this->storageDirectory, $this->publicDirectory);
+        PrivateStorageDirectory::ensure($this->backupDirectory, $this->publicDirectory);
+
         if (!@chmod($this->backupDirectory, 0700) || !is_writable($this->backupDirectory)) {
             throw new RuntimeException('Private backup storage is not writable.');
         }
 
-        $backupRealPath = realpath($this->backupDirectory);
-        $publicRealPath = realpath($this->publicDirectory);
-        $documentRoot = $_SERVER['DOCUMENT_ROOT'] ?? '';
-        if (!is_string($documentRoot) || trim($documentRoot) === '') {
-            $documentRoot = $this->publicDirectory;
-        }
-        $documentRootRealPath = realpath($documentRoot);
-        if (
-            $backupRealPath === false
-            || $publicRealPath === false
-            || $documentRootRealPath === false
-        ) {
-            throw new RuntimeException('Unable to verify private backup storage.');
-        }
-        $backupPrefix = rtrim($backupRealPath, DIRECTORY_SEPARATOR) . DIRECTORY_SEPARATOR;
-        $publicPrefixes = [
-            rtrim($publicRealPath, DIRECTORY_SEPARATOR) . DIRECTORY_SEPARATOR,
-            rtrim($documentRootRealPath, DIRECTORY_SEPARATOR) . DIRECTORY_SEPARATOR,
-        ];
-        foreach ($publicPrefixes as $publicPrefix) {
-            if (str_starts_with(strtolower($backupPrefix), strtolower($publicPrefix))) {
-                throw new RuntimeException('Backup storage must be outside the public directory.');
-            }
-        }
-        $photoRealPath = realpath($this->photoDirectory);
-        if (
-            $photoRealPath !== false
-            && (
-                str_starts_with(strtolower($photoRealPath . DIRECTORY_SEPARATOR), strtolower($publicPrefixes[0]))
-                || str_starts_with(strtolower($photoRealPath . DIRECTORY_SEPARATOR), strtolower($publicPrefixes[1]))
-            )
-        ) {
-            throw new RuntimeException('Backup storage must be outside the public directory.');
+        if (is_dir($this->photoDirectory)) {
+            PrivateStorageDirectory::assertPrivate($this->photoDirectory, $this->publicDirectory);
         }
 
         if (!is_dir($this->migrationDirectory)) {

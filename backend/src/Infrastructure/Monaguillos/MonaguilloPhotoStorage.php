@@ -4,7 +4,9 @@ declare(strict_types=1);
 
 namespace App\Infrastructure\Monaguillos;
 
+use App\Config\StoragePath;
 use App\Http\ApiException;
+use App\Infrastructure\PrivateStorageDirectory;
 use App\Support\Uuid;
 use finfo;
 use RuntimeException;
@@ -21,15 +23,6 @@ final class MonaguilloPhotoStorage
         'image/png' => ['png'],
         'image/webp' => ['webp'],
     ];
-
-    private readonly string $directory;
-
-    public function __construct()
-    {
-        $this->directory = dirname(__DIR__, 3)
-            . DIRECTORY_SEPARATOR . 'storage'
-            . DIRECTORY_SEPARATOR . 'monaguillos';
-    }
 
     /**
      * @param array<string, mixed> $upload
@@ -111,6 +104,7 @@ final class MonaguilloPhotoStorage
             throw new RuntimeException('Stored monaguillo photo metadata is invalid.');
         }
 
+        $this->ensureDirectory();
         $path = $this->pathFor($key);
 
         if (!is_file($path)) {
@@ -128,6 +122,7 @@ final class MonaguilloPhotoStorage
 
     public function delete(string $key): bool
     {
+        $this->ensureDirectory();
         $path = $this->pathFor($key);
 
         return !is_file($path) || unlink($path);
@@ -135,19 +130,12 @@ final class MonaguilloPhotoStorage
 
     private function ensureDirectory(): void
     {
-        if (is_link($this->directory)) {
-            throw new RuntimeException('Monaguillo photo storage must not be a symbolic link.');
-        }
+        $directory = $this->directory();
+        $publicDirectory = dirname(__DIR__, 3)
+            . DIRECTORY_SEPARATOR . 'public';
+        PrivateStorageDirectory::ensure($directory, $publicDirectory);
 
-        if (
-            !is_dir($this->directory)
-            && !@mkdir($this->directory, 0700, true)
-            && !is_dir($this->directory)
-        ) {
-            throw new RuntimeException('Unable to create monaguillo photo storage.');
-        }
-
-        if (!is_writable($this->directory)) {
+        if (!is_writable($directory)) {
             throw new RuntimeException('Monaguillo photo storage is not writable.');
         }
     }
@@ -158,6 +146,11 @@ final class MonaguilloPhotoStorage
             throw new RuntimeException('Stored monaguillo photo identifier is invalid.');
         }
 
-        return $this->directory . DIRECTORY_SEPARATOR . strtolower($key);
+        return $this->directory() . DIRECTORY_SEPARATOR . strtolower($key);
+    }
+
+    private function directory(): string
+    {
+        return StoragePath::root() . DIRECTORY_SEPARATOR . 'monaguillos';
     }
 }

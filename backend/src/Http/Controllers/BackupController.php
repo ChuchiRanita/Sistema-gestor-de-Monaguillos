@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Http\Controllers;
 
+use App\Config\StoragePath;
 use App\Http\ApiException;
 use App\Http\JsonResponse;
 use App\Http\Request;
@@ -12,6 +13,7 @@ use App\Infrastructure\Database\ConnectionFactory;
 use App\Security\AuthService;
 use App\Security\CsrfProtection;
 use App\Security\SessionManager;
+use PDO;
 
 final class BackupController
 {
@@ -31,10 +33,7 @@ final class BackupController
         (new AuthService($connection, $this->sessions))->requirePermission('backups.manage');
 
         JsonResponse::send([
-            'backups' => (new BackupAdministration(
-                $connection,
-                dirname(__DIR__, 3),
-            ))->list(),
+            'backups' => $this->administration($connection)->list(),
         ]);
     }
 
@@ -47,10 +46,7 @@ final class BackupController
         $actor = (new AuthService($connection, $this->sessions))
             ->requirePermission('backups.manage');
         $this->csrfProtection->assertValid($this->sessions);
-        $backup = (new BackupAdministration(
-            $connection,
-            dirname(__DIR__, 3),
-        ))->create($actor['id']);
+        $backup = $this->administration($connection)->create($actor['id']);
 
         JsonResponse::send(['backup' => $backup], 201);
     }
@@ -63,10 +59,8 @@ final class BackupController
         $connection = ConnectionFactory::create();
         $actor = (new AuthService($connection, $this->sessions))
             ->requirePermission('backups.manage');
-        $backup = (new BackupAdministration(
-            $connection,
-            dirname(__DIR__, 3),
-        ))->prepareDownload($parameters['id'] ?? '', $actor['id']);
+        $backup = $this->administration($connection)
+            ->prepareDownload($parameters['id'] ?? '', $actor['id']);
         $stream = fopen($backup['path'], 'rb');
 
         if ($stream === false) {
@@ -94,10 +88,7 @@ final class BackupController
         $actor = (new AuthService($connection, $this->sessions))
             ->requirePermission('backups.manage');
         $this->csrfProtection->assertValid($this->sessions);
-        (new BackupAdministration(
-            $connection,
-            dirname(__DIR__, 3),
-        ))->delete($parameters['id'] ?? '', $actor['id']);
+        $this->administration($connection)->delete($parameters['id'] ?? '', $actor['id']);
 
         JsonResponse::send(['status' => 'ok']);
     }
@@ -115,11 +106,18 @@ final class BackupController
         if ($payload !== ['confirmed' => true]) {
             throw new ApiException('Confirma que terminaste la restauración manual.', 422);
         }
-        (new BackupAdministration(
-            $connection,
-            dirname(__DIR__, 3),
-        ))->recordManualRestore($parameters['id'] ?? '', $actor['id']);
+        $this->administration($connection)
+            ->recordManualRestore($parameters['id'] ?? '', $actor['id']);
 
         JsonResponse::send(['status' => 'ok'], 201);
+    }
+
+    private function administration(PDO $connection): BackupAdministration
+    {
+        return new BackupAdministration(
+            $connection,
+            dirname(__DIR__, 3),
+            StoragePath::root(),
+        );
     }
 }
