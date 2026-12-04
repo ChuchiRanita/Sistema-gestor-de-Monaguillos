@@ -25,6 +25,7 @@ Los roles existentes en `roles` son Administrador (`administrator`), Coordinador
 | `mass_schedules.manage` | Sí | Sí | No |
 | `catalogs.manage` | Sí | Sí | No |
 | `audit.read` | Sí | No | No |
+| `backups.manage` | Sí | No | No |
 
 Los permisos operativos están precargados para los módulos previstos. El módulo de expedientes ya aplica `monaguillos.read` a listados y expedientes, `monaguillos.create` al alta, `monaguillos.update` a edición y fotografías, y `monaguillos.manage_status` a activación/desactivación. `monaguillos.read_contact` controla tanto la respuesta como el envío de datos del tutor; `monaguillos.read_photo` protege la lectura de imágenes. La migración asigna estos permisos específicos a Administrador y Coordinador, no a Consulta. La coordinación debe confirmar qué campos personales y resultados podrá consultar cada rol antes de habilitar los demás módulos de dominio.
 
@@ -68,20 +69,39 @@ La migración `202612030002_add_mass_schedule_periods.sql` agrega `mass_schedule
 - Definir responsables y plazos de conservación, archivo y eliminación lógica. Una baja no debe borrar resultados, asignaciones o auditoría necesarios para historia.
 - La información offline reside en el almacenamiento del navegador y puede ser accedida por quien controle el dispositivo desbloqueado. Mantener el conjunto local mínimo, ofrecer bloqueo/cierre de sesión y no afirmar que IndexedDB tiene cifrado garantizado por la aplicación.
 
-## Offline y control de conflictos
+## PWA y conectividad actual
 
-- El cliente guarda en IndexedDB solo operaciones y datos mínimos autorizados. Cada operación incluye UUID idempotente, actor de sesión, referencia del registro y versión base; no almacena credenciales.
-- El Service Worker puede cachear recursos estáticos, pero no la respuesta API con datos personales mediante una caché genérica.
-- Al sincronizar, el servidor revalida sesión, permiso, datos y versión actual. Operaciones de usuarios desactivados o sesiones expiradas requieren volver a autenticar antes del envío.
-- No sobrescribir si la versión cambió: devolver conflicto y pedir una decisión explícita. Los registros históricos y resultados confirmados no se resuelven mediante *last write wins*.
+- El Service Worker guarda únicamente el shell público de la aplicación y recursos estáticos permitidos. No intercepta solicitudes a `/api`, solicitudes que no sean `GET` ni respuestas JSON.
+- No se guardan datos privados, sesiones, cookies, tokens, expedientes, fotografías, asistencias ni resultados en Cache Storage o IndexedDB.
+- Si el navegador pierde conexión o una solicitud a la API falla por red, la interfaz desmonta las vistas autenticadas, muestra un aviso y no permite continuar hasta recuperar el acceso. Los cambios sin respuesta del servidor no se presentan como guardados.
+- Al recuperar conexión, la aplicación vuelve a solicitar la sesión al backend. La cookie de sesión existente no se copia a almacenamiento local ni queda en Cache Storage.
+- La aplicación instalada requiere HTTPS en producción. La actualización del Service Worker espera la confirmación explícita del usuario antes de activar la nueva versión y recargar.
+
+## Futuro funcionamiento offline y control de conflictos
+
+La captura o consulta offline no está implementada. Si se aprueba posteriormente:
+
+- Guardar en IndexedDB solo operaciones y datos mínimos autorizados. Cada operación deberá incluir UUID idempotente, actor de sesión, referencia del registro y versión base; nunca credenciales.
+- Al sincronizar, el servidor deberá revalidar sesión, permiso, datos y versión actual. Operaciones de usuarios desactivados o sesiones expiradas requieren volver a autenticar antes del envío.
+- No sobrescribir si la versión cambió: devolver conflicto y pedir una decisión explícita. Los registros históricos y resultados confirmados no se resolverán mediante *last write wins*.
 - iOS puede pausar la aplicación o desalojar almacenamiento. No depender de ejecución en segundo plano; mostrar operaciones pendientes, permitir sincronización manual y advertir del riesgo de perder trabajo no enviado.
 - Una operación offline no equivale a una autorización definitiva; la autorización se verifica al llegar al servidor.
 
 ## Auditoría
 
-Registrar actor, fecha/hora, acción, entidad afectada y cambio mínimo necesario para operaciones relevantes: cambios de expediente, tipos/periodos/horarios de misa, disponibilidad, marcas de asistencia, evaluaciones, eventos/asignaciones, permisos y decisiones de importación. Registrar también rechazos/conflictos de sincronización cuando ayuden a resolverlos.
+Registrar actor, fecha/hora del servidor, módulo, acción, resultado y entidad afectada para las operaciones relevantes de expedientes, asistencia, evaluaciones, celebraciones, horarios de misa, usuarios y configuración. Los eventos actuales representan operaciones exitosas y se insertan dentro de la misma transacción que el cambio; si esta falla o se revierte, tampoco queda el evento. No se registran consultas ni navegaciones.
 
-La auditoría es append-only para operadores normales. No guardar hashes de contraseña, contraseñas, cookies, tokens, contenido excesivo ni datos personales que no se requieren para explicar el cambio. El acceso a auditoría se limita al Administrador. Una cuenta desactivada no se borra si es necesaria para atribuir eventos anteriores.
+La consulta `GET /api/audit` exige `audit.read`, asignado únicamente al Administrador. La API solo permite consultar; no expone rutas para modificar o borrar eventos. La respuesta muestra contexto resumido y no devuelve `before_data` ni `after_data`. No guardar hashes de contraseña, contraseñas, cookies, tokens, respuestas de evaluación, observaciones ni datos personales que no sean necesarios para identificar el evento. Una cuenta desactivada no se borra si es necesaria para atribuir eventos anteriores. Los intentos fallidos no se registran actualmente; nunca deben presentarse como exitosos.
+
+## Respaldos
+
+`backups.manage` se asigna únicamente a Administradores. El backend exige el permiso y token CSRF en las operaciones de creación, eliminación y registro de una restauración manual; las consultas y descargas también requieren sesión y permiso. Los respaldos se escriben fuera del directorio público en `backend/storage/backups`; PHP comprueba que la carpeta no quede dentro de `backend/public` ni del `DOCUMENT_ROOT` activo. Si no puede comprobar el aislamiento, rechaza la operación.
+
+El archivo contiene todos los datos de las tablas InnoDB de la base, incluidas las cuentas y sus hashes, la auditoría y `schema_migrations`, además de las fotografías y migraciones SQL. No incluye contraseñas en texto claro, `.env`, credenciales de conexión, código del proyecto ni dependencias. Los hashes de contraseña son verificadores sensibles: restringe el acceso al archivo, descarga solo por el endpoint autenticado y protege las copias guardadas fuera del servidor. No hay un endpoint de carga de archivos ni de restauración automática.
+
+El backend genera un SQL consistente con PDO, crea un `tar.gz` con `PharData`/`zlib`, valida el manifiesto y entradas, y calcula SHA-256. Antes de descargar, vuelve a comprobar tamaño y hash. El hosting aún debe confirmar `PharData`, `zlib`, permisos de almacenamiento y límites de tiempo/tamaño. No cambies la carpeta a un directorio público para resolver problemas de permisos.
+
+Las acciones de creación, descarga solicitada, eliminación y registro de restauración manual generan eventos en `audit_log`. El registro de restauración significa que el Administrador declaró completar el procedimiento externo; la aplicación no ejecuta ni verifica la importación. Para detalles operativos y límites de recuperación, consulta [BACKUP.md](./BACKUP.md).
 
 ## Configuración y despliegue seguro
 
@@ -102,6 +122,11 @@ El diagnóstico de base de datos (`GET /api/health/database`) requiere el secret
 | `GET` | `/api/auth/me` | Público; devuelve estado de autenticación y CSRF, nunca datos de contraseña. |
 | `GET` | `/api/settings/coordination` | Requiere una sesión autenticada; solo devuelve el nombre institucional opcional. |
 | `PATCH` | `/api/settings/coordination` | Requiere `catalogs.manage`, token CSRF y nombre validado en el servidor. |
+| `GET` | `/api/backups` | Requiere `backups.manage`; lista solo metadatos de archivos privados. |
+| `POST` | `/api/backups` | Requiere `backups.manage` y token CSRF; crea y verifica el archivo. |
+| `GET` | `/api/backups/{id}/download` | Requiere `backups.manage`; valida UUID, metadatos, tamaño y SHA-256 antes de enviar el archivo. |
+| `DELETE` | `/api/backups/{id}` | Requiere `backups.manage` y token CSRF; exige confirmación en la interfaz. |
+| `POST` | `/api/backups/{id}/restore-record` | Requiere `backups.manage`, token CSRF y confirmación explícita; solo registra que el operador afirma completar la restauración manual. |
 | `GET` | `/api/users` | Requiere `users.read`. |
 | `POST` | `/api/users` | Requiere `users.manage` y token CSRF. |
 | `PATCH` | `/api/users/{id}` | Requiere `users.manage` y token CSRF; cambia rol o estado. |

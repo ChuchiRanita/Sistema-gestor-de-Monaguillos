@@ -733,7 +733,6 @@ final class MassScheduleAdministration
                 . "VALUES (:id, :monaguillo_id, :service_id, :period_id, :weekday, :service_time, "
                 . ':service_name, :valid_from, :valid_to, \'active\', :assigned_by, :updated_by)',
             );
-            $afterSchedules = [];
             foreach ($overrides as $monaguilloId => $schedules) {
                 $deactivateEntries->execute([
                     'period_id' => $periodId,
@@ -780,8 +779,6 @@ final class MassScheduleAdministration
                         ]);
                     }
                 }
-
-                $afterSchedules[$monaguilloId] = $schedules;
             }
 
             $this->writeAudit(
@@ -792,12 +789,14 @@ final class MassScheduleAdministration
                 [
                     'validFrom' => (string) $period['valid_from'],
                     'validTo' => $period['valid_to'] === null ? null : (string) $period['valid_to'],
-                    'schedules' => $beforeSchedules,
+                    'affectedMonaguillos' => count($overrides),
+                    'scheduleCount' => array_sum(array_map('count', $beforeSchedules)),
                 ],
                 [
                     'validFrom' => $validFrom,
                     'validTo' => $validTo,
-                    'schedules' => $afterSchedules,
+                    'affectedMonaguillos' => count($overrides),
+                    'scheduleCount' => array_sum(array_map('count', $overrides)),
                 ],
             );
 
@@ -1231,12 +1230,13 @@ final class MassScheduleAdministration
     ): void {
         $statement = $this->connection->prepare(
             'INSERT INTO audit_log '
-            . '(id, actor_user_id, action, entity_type, entity_id, before_data, after_data) '
-            . 'VALUES (:id, :actor_id, :action, :entity_type, :entity_id, :before_data, :after_data)',
+            . '(id, actor_user_id, module, action, result, entity_type, entity_id, before_data, after_data) '
+            . 'VALUES (:id, :actor_id, :module, :action, \'success\', :entity_type, :entity_id, :before_data, :after_data)',
         );
         $statement->execute([
             'id' => Uuid::v4(),
             'actor_id' => $actorId,
+            'module' => 'mass_schedules',
             'action' => $action,
             'entity_type' => $entityType,
             'entity_id' => $entityId,

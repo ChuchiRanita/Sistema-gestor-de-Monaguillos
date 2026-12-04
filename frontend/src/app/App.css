@@ -900,6 +900,7 @@
   display: grid;
   place-items: center;
   padding: 20px;
+  min-height: 100dvh;
 }
 
 .session-card {
@@ -907,6 +908,14 @@
   width: min(100%, 420px);
   justify-items: start;
   gap: 12px;
+}
+
+.offline-card {
+  gap: 15px;
+}
+
+.offline-card .button {
+  margin-top: 4px;
 }
 
 .session-card .brand-mark {

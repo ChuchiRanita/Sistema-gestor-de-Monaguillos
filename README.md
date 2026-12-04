@@ -1,6 +1,6 @@
 # Coordinación de monaguillos
 
-Aplicación web administrativa para la coordinación de monaguillos. Incluye frontend React/TypeScript, API REST en PHP con PDO, migraciones SQL, autenticación por sesión, administración básica de usuarios, expedientes, horarios habituales de misa por periodos, asistencias, evaluaciones configurables y celebraciones con asignaciones. La PWA instalable y la sincronización offline siguen pendientes.
+Aplicación web administrativa para la coordinación de monaguillos. Incluye frontend React/TypeScript, API REST en PHP con PDO, migraciones SQL, autenticación por sesión, administración básica de usuarios, expedientes, horarios habituales de misa por periodos, asistencias, evaluaciones configurables, celebraciones con asignaciones y una PWA instalable. La aplicación conserva el shell público sin conexión, pero las consultas y cambios requieren conexión con el servidor; no hay sincronización ni edición offline.
 
 ## Requisitos locales
 
@@ -133,6 +133,20 @@ Comprobación de autenticación con la interfaz:
 4. Cierra sesión y comprueba que la pantalla de inicio de sesión vuelve a aparecer.
 
 La cuenta inicial se crea de forma interactiva en el paso anterior; no se incluyen usuarios o contraseñas de prueba.
+
+## Instalar y usar la PWA
+
+En producción, abre la aplicación mediante HTTPS. En desarrollo, los navegadores permiten el Service Worker en `localhost`. La aplicación debe publicarse desde la raíz del origen porque el manifest y el Service Worker tienen alcance `/`; la API debe seguir disponible en el mismo origen bajo `/api`.
+
+- **Android (Chrome):** abre el sitio, usa el menú del navegador y selecciona **Instalar aplicación** o **Agregar a pantalla principal**, según la versión.
+- **iPhone/iPad (Safari):** abre el sitio en Safari, toca **Compartir** y selecciona **Agregar a pantalla de inicio**. Confirma el nombre y toca **Agregar**. iOS no utiliza el mismo aviso de instalación que Chrome en Android.
+- **Computadora (Chrome/Edge compatibles):** usa el icono **Instalar** de la barra de direcciones o la opción de instalación del menú del navegador.
+
+La PWA utiliza el nombre e iconos del manifest y adapta el viewport a las áreas seguras de dispositivos móviles. Si aparece un aviso de actualización, guarda primero cualquier cambio y elige cuándo recargar. Sin conexión se muestra un aviso; no se guardan cambios ni se muestran datos privados antiguos. Al volver la conexión se vuelve a verificar la sesión con el servidor.
+
+### Publicación PWA en NEUBOX
+
+Las condiciones, rutas y comprobaciones pendientes del hosting se detallan en [DEPLOYMENT.md](./DEPLOYMENT.md).
 
 ## Probar expedientes manualmente
 

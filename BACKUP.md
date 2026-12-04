@@ -1,81 +1,77 @@
 # Respaldos y recuperación
 
-## Objetivo y alcance
+## Alcance y estado
 
-Definir un proceso manual que permita recuperar la información administrativa sin Cron Jobs ni servicios externos. La aplicación usa MariaDB/InnoDB en NEUBOX y hasta cinco operadores; el servidor conserva la versión oficial de los datos.
+La aplicación permite que el Administrador cree, consulte, descargue y elimine respaldos manuales desde **Configuración → Respaldos**. No requiere Cron Jobs, SSH, `mysqldump`, `exec`, `shell_exec` ni servicios externos. La restauración es deliberadamente manual: la aplicación no importa archivos ni reemplaza automáticamente la base de datos o las fotografías.
 
-Este documento es una política propuesta, no ejecuta respaldos ni instala herramientas. Las credenciales y los archivos de respaldo no se almacenan en el repositorio ni en el directorio público.
+El mecanismo local usa PDO para exportar las tablas InnoDB y `PharData` con `zlib` para crear un archivo `tar.gz`. En el equipo de desarrollo se comprobó que PHP incluye `PharData` y `zlib`; `ZipArchive` no está disponible. Las extensiones, permisos, tiempo máximo y espacio de almacenamiento de NEUBOX todavía deben confirmarse. Si falta una capacidad requerida o la carpeta no puede mantenerse privada, la API rechaza la operación.
 
-## Qué respaldar
+## Contenido de un respaldo
 
-- Exportación lógica completa de la base MariaDB: estructura, datos, claves/índices, restricciones y objetos auxiliares que efectivamente utilice la aplicación.
-- Archivos de fotografías de expedientes en `backend/storage/monaguillos`, junto con la base. La base guarda referencias UUID a estos archivos; respaldar solo una de las dos fuentes puede dejar fotos o referencias huérfanas.
-- Código fuente y documentos mediante el control de versiones; no incluir secretos. Para restaurar, seleccionar una versión de aplicación compatible con el esquema respaldado.
-- Configuración privada necesaria para reconectar, respaldada por separado y protegida; nunca guardar contraseñas en el dump de aplicación ni en Git.
-- Mantener los archivos privados fuera del webroot, restringir el acceso al respaldo y conservar la estructura de nombres UUID. No copiar archivos de fotografía a una carpeta pública.
+Cada `respaldo-<UUID>.tar.gz` contiene:
 
-Las entradas de auditoría e importación y los recibos de sincronización deben incluirse en el respaldo de base de datos, salvo que se acuerde una retención distinta compatible con auditoría y trazabilidad.
+- `database.sql`: estructura, índices, restricciones y datos de todas las tablas InnoDB de la base. Incluye cuentas, roles y permisos, expedientes, asistencia, evaluaciones, celebraciones, horarios, configuración, auditoría y `schema_migrations`.
+- `photos/<UUID>`: todas las fotografías encontradas en `backend/storage/monaguillos`, con su nombre UUID. Se comprueba que las referencias guardadas en los expedientes tengan su archivo.
+- `migrations/`: copias de los archivos SQL de migración usados por el proyecto.
+- `manifest.json`: versión del formato, fecha, ID, conteos y última migración aplicada.
 
-La base incluye resultados y observaciones cualitativas de evaluaciones, que pueden ser información sensible de menores. Los dumps deben recibir la misma protección de acceso, cifrado, transporte y retención que el resto de datos personales; no incluir respuestas individuales en reportes o logs externos.
+Un manifiesto privado junto al archivo registra tamaño, SHA-256 y resultado de validación. El endpoint de descarga vuelve a comprobar tamaño y hash antes de enviar el archivo. El dump se crea con una transacción de lectura consistente para InnoDB. La acción de creación se audita al terminar; por eso el evento `backup.created` queda en la base activa y en respaldos posteriores, no dentro del snapshot que la propia operación ya generó.
 
-## Frecuencia y retención propuestas
+No se incluyen `.env`, contraseñas en texto claro, credenciales de conexión, código fuente, `node_modules`, ni archivos temporales de trabajo. **Sí se incluyen los hashes de contraseña existentes**, necesarios para restaurar las cuentas; deben tratarse como secretos. Los respaldos no están cifrados por la aplicación. Cifra las copias descargadas y mantenlas bajo control de acceso.
 
-Sin Cron Jobs, una persona designada realiza el respaldo y anota fecha, versión de aplicación, método y resultado:
+La aplicación actual no usa vistas, triggers ni procedimientos almacenados. Si detecta alguno, rechaza crear el respaldo en lugar de omitirlo silenciosamente. Todas las tablas deben usar InnoDB.
 
-- Antes y después de una importación de datos, cambio de esquema, actualización importante o corrección masiva.
-- Como pauta inicial, una vez por semana mientras haya actividad; aumentar la frecuencia si la coordinación no acepta perder hasta una semana de cambios.
-- Conservar, como propuesta a aprobar, cuatro respaldos semanales recientes y tres cierres mensuales. Eliminar copias excedentes de forma segura tras confirmar que hay copias válidas y restaurables.
+## Ubicación y acceso
 
-La frecuencia y retención final deben definirse con la coordinación según cuánto trabajo se puede perder y cuánto espacio privado ofrece el hosting.
+- Archivos: `backend/storage/backups/`.
+- Fotografías: `backend/storage/monaguillos/`.
+- Las carpetas deben quedar fuera del `DOCUMENT_ROOT` real y de `backend/public`. PHP verifica esa condición antes de operar.
+- La lista y las descargas solo están disponibles con sesión y permiso `backups.manage`, asignado únicamente al Administrador. Las operaciones de escritura también requieren CSRF.
+- Las descargas pasan por la API autenticada; no uses enlaces públicos ni copies el archivo a `public_html`.
+- Conserva la configuración privada (`.env` o equivalente) por separado y nunca la agregues al archivo de respaldo ni a Git.
 
-## Métodos de exportación
+## Crear, descargar y eliminar
 
-### Opción A: panel de hosting/phpMyAdmin
+1. Entra con una cuenta Administrador y abre **Configuración → Respaldos**.
+2. Selecciona **Crear respaldo** y espera a que la aplicación confirme que terminó y pasó la validación. No cierres la página durante el proceso.
+3. Revisa fecha, tamaño, número de tablas y fotografías, estado y última migración. No se borran copias automáticamente.
+4. Selecciona **Descargar respaldo** para obtener una copia autenticada. Guarda el código SHA-256 que muestra la pantalla y calcula el hash del archivo descargado con una herramienta confiable. Los hashes deben coincidir.
+5. Guarda la descarga en un medio autorizado y cifrado, separado del hosting. No la envíes por correo ni la subas a repositorios.
+6. Para quitar una copia del servidor, selecciona **Eliminar** y confirma. La acción se registra en auditoría.
 
-1. Acceder con una cuenta autorizada al panel/gestor de base de datos que provea NEUBOX.
-2. Seleccionar solo la base de producción correcta y exportar el esquema y todos sus datos como dump SQL; conservar codificación `utf8mb4`.
-3. Usar una exportación consistente con InnoDB. Si el panel no ofrece un modo consistente o falla por tamaño/permisos, detenerse y usar el método aprobado por el hosting.
-4. Descargar el resultado directamente a un equipo autorizado. No dejar dumps descargables en `public_html`.
+La retención es manual. Pauta inicial propuesta: una vez por semana y antes/después de cambios importantes. Revisa las copias existentes y conserva solo la cantidad que la coordinación acuerde, sin eliminar la única copia comprobada.
 
-La disponibilidad y límites exactos de phpMyAdmin en el plan contratado deben confirmarse.
+## Restauración manual
 
-### Opción B: cliente MariaDB/MySQL
+La interfaz no restaura automáticamente: no puede asegurar que el plan del hosting permita crear una base vacía, importar todo el SQL y extraer fotografías en el directorio privado. No cargues un respaldo arbitrario en la aplicación ni importes directamente sobre la única base activa.
 
-Si existe acceso a terminal/SSH y está autorizado, usar `mariadb-dump` o `mysqldump` contra la base correcta, incluyendo esquema y datos, con opción de snapshot consistente para InnoDB. Especificar usuario y base; solicitar la contraseña de forma interactiva o mediante configuración privada, nunca como texto en el historial del shell.
+1. Informa a los operadores y detén temporalmente las escrituras.
+2. Conserva una copia del estado actual de la base y de las fotografías, incluso si se sospecha que están dañadas.
+3. Descarga el archivo, comprueba el SHA-256 y extráelo en un equipo protegido con una herramienta confiable para `tar.gz`. No lo extraigas en el directorio público.
+4. Confirma la compatibilidad de `formatVersion`, `schemaMigration`, la versión del código y la versión de MariaDB. El respaldo debe restaurarse con una versión de aplicación compatible.
+5. En el panel del hosting, crea una base de reemplazo vacía y autorizada. Importa allí `database.sql` usando la herramienta de base de datos del hosting. El SQL incluye `DROP TABLE IF EXISTS`; **no lo importes sobre una base que contenga tablas que debas conservar**.
+6. Coloca los archivos de `photos/` en el directorio privado de fotografías configurado por la aplicación, sin cambiar sus nombres UUID. No los subas a una carpeta pública.
+7. Solo después de comprobar el resultado, configura la aplicación para usar la base restaurada y el almacenamiento de fotos restaurado. Conserva sin cambios las credenciales privadas de conexión correctas; no las copies desde el respaldo.
+8. Comprueba inicio de sesión, expedientes, fotografías, asistencia, evaluaciones, celebraciones, horarios, configuración, auditoría y estado de migraciones. Verifica además que las cuentas activas sean las esperadas.
+9. En **Respaldos**, usa **Registrar restauración manual** únicamente después de terminar las verificaciones. Esto guarda una declaración del Administrador en auditoría; no ejecuta ni verifica la restauración.
+10. Mantén la base y los archivos previos aislados hasta que el Administrador confirme el funcionamiento y autorice su eliminación.
 
-El cliente MariaDB de la instalación Laragon puede exportar la base local. En producción no se presupone que SSH o estos binarios estén disponibles; comprobarlo con NEUBOX antes de depender de ello.
+Si el panel no permite crear una base de reemplazo, importar el archivo completo o escribir en el almacenamiento privado, detente. Pide al responsable técnico o a NEUBOX el procedimiento seguro; no pruebes sobre la base activa. Si la importación falla, conserva intactas las copias originales y registra el mensaje sin compartir datos del archivo.
 
-## Protección y verificación del respaldo
+## Información que debe guardarse por separado
 
-- Guardar el dump en una ubicación privada, con acceso limitado al responsable y a quien lo sustituya. Cifrar la copia almacenada fuera del equipo/hosting con herramientas confiables del sistema usado.
-- No usar email, repositorios Git, carpetas públicas ni enlaces de descarga sin protección para transportar respaldos.
-- Registrar nombre/version de la aplicación, fecha, base origen, método, tamaño y resultado. Calcular y guardar una suma SHA-256 para detectar corrupción, sin publicar datos del dump.
-- Confirmar que el archivo no esté vacío, que el proceso finalizó correctamente y que el dump contiene estructura y datos esperados. Una exportación exitosa no reemplaza una prueba de restauración.
-- Borrar archivos temporales y copias no autorizadas del servidor después de verificar la descarga, según la política aprobada.
+- Código y versión desplegada de la aplicación, o referencia del commit compatible con la última migración del manifiesto.
+- Configuración de conexión y tokens privados necesarios para operar. No guardar en el respaldo ni en el repositorio.
+- Accesos autorizados al panel NEUBOX y al gestor de base de datos, custodiados por separado.
+- Copia descargada cifrada y su SHA-256. La aplicación guarda el archivo del servidor sin cifrar.
+- Registro humano de fecha, responsable, resultado de verificación y cualquier incidente de recuperación.
 
-## Procedimiento de restauración
+## Límites y recomendaciones
 
-1. Autorizar la intervención, informar a operadores y detener temporalmente escrituras para evitar cambios durante la restauración.
-2. Antes de reemplazar producción, exportar el estado actual aunque se sospeche corrupción; conservarlo como evidencia de recuperación.
-3. Validar integridad (hash), procedencia, versión de aplicación y compatibilidad de MariaDB/PHP del respaldo.
-4. Restaurar primero en una base aislada o entorno local de prueba, no sobre producción. Revisar que esquema y datos se carguen completos y que relaciones clave sean coherentes; restaurar también el directorio privado de fotografías en la ruta configurada.
-5. Verificar inicio de sesión, lectura de expedientes y fotografías, consultas de historial y operaciones de prueba que no alteren registros reales. Confirmar conteos y fechas contra el informe del respaldo.
-6. Solo con aprobación, poner la instancia de producción en mantenimiento, restaurar la base elegida, aplicar la configuración privada y desplegar una versión compatible del frontend/backend.
-7. Comprobar HTTPS, conexión PHP/PDO, permisos, consultas principales y estado de sincronización. Informar el punto de recuperación y los cambios posteriores que pudieron perderse.
-8. Documentar responsable, respaldo usado, duración, fallos y verificaciones. Retener temporalmente el estado previo hasta cerrar la recuperación.
-
-No se garantiza recuperación de transacciones ocurridas después del último dump: no se presupone que NEUBOX ofrezca binlogs o recuperación punto-en-tiempo.
-
-## Prueba de recuperación
-
-- Ensayar restauración manual periódicamente en una base local o entorno aislado, nunca sobre la única copia de producción.
-- Hacer una prueba también antes de una importación inicial o cambio importante de esquema.
-- Verificar que la persona sustituta conozca el procedimiento y tenga acceso autorizado a los respaldos y secretos de recuperación.
-- Registrar fecha, versión probada, duración, incidencias y resultado. Sin Cron, el calendario y el registro son responsabilidad del equipo.
-
-## Decisiones pendientes
-
-- Método disponible y límites reales en NEUBOX: phpMyAdmin, SSH, `mariadb-dump`, tamaño máximo y ubicación privada.
-- Responsable primario y suplente, frecuencia, retención y plazo de notificación de restauraciones.
-- Repositorio/ubicación cifrada aceptada para copias externas y gestión de su clave.
-- Compatibilidad entre versión MariaDB local de Laragon, producción y futuras exportaciones.
+- No hay rotación ni borrado automático. No requiere procesos programados.
+- La creación es una solicitud HTTP síncrona con un límite de tiempo interno de aproximadamente 110 segundos; el servidor del hosting puede imponer un límite menor. Bases grandes podrían no caber en el tiempo o espacio permitido.
+- La creación del `tar.gz` requiere `PharData` y `zlib`. La compatibilidad real de NEUBOX no está confirmada; no cambies el diseño para depender de comandos de sistema sin autorización.
+- El límite de importación del panel, el tamaño máximo de archivo, el espacio privado disponible y la extracción de `tar.gz` deben confirmarse con NEUBOX.
+- Un respaldo no recupera cambios posteriores a su fecha; no se presupone que existan binlogs o recuperación punto-en-tiempo.
+- Como pauta inicial, crea una copia semanal y otra antes y después de cambios importantes. Ajusta la frecuencia a la cantidad de trabajo que la coordinación acepta poder perder.
+- Ensaya periódicamente una restauración en una base y carpeta aisladas. Nunca uses la base que contiene los datos actuales para una prueba destructiva.

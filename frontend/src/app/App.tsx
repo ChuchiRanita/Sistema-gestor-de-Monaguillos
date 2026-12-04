@@ -28,6 +28,7 @@ import EvaluationPage from '../features/evaluations/EvaluationPage'
 import CelebrationsPage from '../features/celebrations/CelebrationsPage'
 import MassSchedulesPage from '../features/mass-schedules/MassSchedulesPage'
 import SettingsPage from '../features/settings/SettingsPage'
+import AuditPage from '../features/audit/AuditPage'
 import { DashboardPage, SectionPlaceholder } from './WorkspacePages'
 import './App.css'
 
@@ -47,12 +48,19 @@ function errorMessage(error: unknown): string {
 
 function App() {
   const [appState, setAppState] = useState<AppState>({ status: 'loading' })
+  const [isOnline, setIsOnline] = useState(() => navigator.onLine)
+  const [apiUnavailable, setApiUnavailable] = useState(false)
+  const [sessionRefresh, setSessionRefresh] = useState(0)
   const [page, setPage] = useState<SectionId>('home')
   const [coordinationSettings, setCoordinationSettings] =
     useState<CoordinationSettings>({ organizationName: null })
   const [settingsLoadError, setSettingsLoadError] = useState('')
 
   useEffect(() => {
+    if (!isOnline) {
+      return
+    }
+
     const controller = new AbortController()
 
     getSession(controller.signal)
@@ -74,7 +82,52 @@ function App() {
       })
 
     return () => controller.abort()
+  }, [isOnline, sessionRefresh])
+
+  useEffect(() => {
+    function handleOffline() {
+      setIsOnline(false)
+    }
+
+    function handleOnline() {
+      setIsOnline(true)
+      setApiUnavailable(false)
+      setAppState({ status: 'loading' })
+      setCoordinationSettings({ organizationName: null })
+      setSettingsLoadError('')
+      setPage('home')
+      setSessionRefresh((current) => current + 1)
+    }
+
+    function handleApiUnavailable() {
+      setApiUnavailable(true)
+    }
+
+    window.addEventListener('offline', handleOffline)
+    window.addEventListener('online', handleOnline)
+    window.addEventListener('app:connection-lost', handleApiUnavailable)
+
+    return () => {
+      window.removeEventListener('offline', handleOffline)
+      window.removeEventListener('online', handleOnline)
+      window.removeEventListener('app:connection-lost', handleApiUnavailable)
+    }
   }, [])
+
+  function retryConnection() {
+    if (!navigator.onLine) {
+      setIsOnline(false)
+      return
+    }
+
+    setIsOnline(true)
+    setApiUnavailable(false)
+    setAppState({ status: 'loading' })
+    setCoordinationSettings({ organizationName: null })
+    setSettingsLoadError('')
+    setPage('home')
+    setSessionRefresh((current) => current + 1)
+  }
 
   async function handleLogin(username: string, password: string) {
     if (appState.status !== 'anonymous') {
@@ -161,6 +214,34 @@ function App() {
 
     return () => controller.abort()
   }, [authenticatedUserId, handleSessionExpired])
+
+  if (!isOnline || apiUnavailable) {
+    return (
+      <main className="session-screen">
+        <section
+          className="session-card offline-card"
+          aria-labelledby="offline-title"
+        >
+          <span className="brand-mark" aria-hidden="true">
+            C
+          </span>
+          <h1 id="offline-title">No hay conexión</h1>
+          <p>Necesitas recuperar la conexión con el servidor para continuar.</p>
+          <p>
+            La aplicación no guarda cambios sin conexión y los datos privados
+            dejan de mostrarse hasta que se restablezca el acceso.
+          </p>
+          <button
+            className="button button-primary"
+            onClick={retryConnection}
+            type="button"
+          >
+            Reintentar conexión
+          </button>
+        </section>
+      </main>
+    )
+  }
 
   if (appState.status === 'loading') {
     return (
@@ -259,6 +340,8 @@ function App() {
             setSettingsLoadError('')
           }}
         />
+      ) : activePage === 'audit' ? (
+        <AuditPage onSessionExpired={handleSessionExpired} />
       ) : (
         <SectionPlaceholder page={activePage} />
       )}

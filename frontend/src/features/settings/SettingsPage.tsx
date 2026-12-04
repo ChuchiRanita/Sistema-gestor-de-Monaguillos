@@ -11,6 +11,8 @@ import type {
   SessionUser,
 } from '../../services/api'
 import { getVisibleNavigation, type SectionId } from '../../app/navigation'
+import BackupManagement from './BackupManagement'
+import './BackupManagement.css'
 import './SettingsPage.css'
 
 const catalogAccess: Array<{
@@ -264,6 +266,13 @@ export default function SettingsPage({
           )}
         </div>
       </section>
+
+      {user.permissions.includes('backups.manage') && (
+        <BackupManagement
+          csrfToken={csrfToken}
+          onSessionExpired={onSessionExpired}
+        />
+      )}
     </>
   )
 }

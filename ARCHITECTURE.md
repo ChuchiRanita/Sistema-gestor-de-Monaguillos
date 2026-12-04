@@ -8,7 +8,7 @@ Esta arquitectura cumple los requisitos de `AGENTS.md`, `docs/ANALISIS_EXCEL.md`
 
 La hoja INVENTARIO no participa en el modelo ni en una importación futura.
 
-La implementación actual incluye expedientes, asistencia, evaluaciones, celebraciones/asignaciones, horarios habituales de misa y configuración general. Configuración guarda el nombre institucional, enlaza a los módulos que ya administran sus catálogos y muestra el estado de la API; no duplica catálogos ni expone el diagnóstico protegido de la base de datos. Celebraciones permanece independiente de los horarios habituales y reutiliza las tablas de dominio existentes, con una migración incremental para snapshots, cupos, suplencias, auditoría de responsables y permisos. Los horarios de misa reutilizan `services` y `monaguillo_services`, con periodos de vigencia y periodos de participación históricos; `availability` sigue siendo un concepto separado y aún no está implementado. La PWA/offline permanece para etapas posteriores.
+La implementación actual incluye expedientes, asistencia, evaluaciones, celebraciones/asignaciones, horarios habituales de misa, configuración general, consulta de auditoría y respaldos administrativos. Configuración guarda el nombre institucional, enlaza a los módulos que ya administran sus catálogos y muestra el estado de la API; no duplica catálogos ni expone el diagnóstico protegido de la base de datos. Celebraciones permanece independiente de los horarios habituales y reutiliza las tablas de dominio existentes, con una migración incremental para snapshots, cupos, suplencias, auditoría de responsables y permisos. Los eventos de auditoría se guardan en la misma transacción que la operación y la API de consulta no devuelve los valores internos antes/después. Los horarios de misa reutilizan `services` y `monaguillo_services`, con periodos de vigencia y periodos de participación históricos; `availability` sigue siendo un concepto separado y aún no está implementado. La PWA es instalable y conserva únicamente el shell público; no permite consultar ni modificar datos de la aplicación sin conexión.
 
 ## Arquitectura general
 
@@ -35,7 +35,9 @@ Navegador en Android / iOS / computadora
 - React y TypeScript ofrecen una interfaz organizada por procesos: expedientes, horarios habituales de misa, asistencia, evaluaciones, celebraciones/asignaciones, consulta y administración.
 - Vite sirve los archivos durante desarrollo y produce el paquete estático de producción. Node.js se usa localmente para desarrollo y compilación, no como servidor de producción.
 - El diseño es responsive y mobile-first. La PWA se instala desde el navegador; no se desarrollan aplicaciones nativas ni se publica en tiendas.
-- El Service Worker puede almacenar el *app shell* y activos estáticos. IndexedDB conserva solo los datos mínimos requeridos para las operaciones offline aprobadas y la cola de cambios pendientes; no se usará Cache Storage como repositorio de datos privados.
+- El manifest y el Service Worker se sirven desde la raíz del sitio. El Service Worker guarda el shell de la aplicación y recursos estáticos públicos versionados; excluye `/api`, respuestas JSON y toda solicitud que no sea `GET`.
+- Al perderse la conexión con el navegador o la API, la interfaz desmonta las vistas autenticadas y avisa que no se guardan cambios offline. La API sigue siendo necesaria para iniciar sesión, consultar y modificar información.
+- La sincronización offline y el almacenamiento local de operaciones todavía no están implementados. Cache Storage no contiene expedientes, fotografías privadas, asistencia, evaluaciones, credenciales ni respuestas API.
 - La interfaz muestra claramente el estado local, pendiente, sincronizado o en conflicto. La interfaz nunca presenta una escritura local pendiente como confirmada por el servidor.
 
 ### Backend
@@ -45,6 +47,7 @@ Navegador en Android / iOS / computadora
 - Un monolito modular y sencillo: controladores HTTP, validación/autorización, servicios de aplicación y acceso PDO. No se necesita un framework o una capa de mensajería adicional.
 - Las escrituras que afecten varios registros usan transacciones MariaDB. Las excepciones se registran de forma segura y se devuelven como respuestas de error coherentes, sin filtrar consultas, rutas del servidor ni secretos.
 - La autenticación propuesta usa sesiones PHP del lado servidor y cookies seguras de mismo origen, no tokens persistentes en `localStorage`.
+- `BackupAdministration` exporta tablas InnoDB mediante PDO y guarda un archivo `tar.gz` con las fotos y migraciones en almacenamiento privado. No usa comandos de sistema, `mysqldump`, SSH ni Cron; la restauración es manual y no se ejecuta desde la API.
 
 ### Base de datos
 
@@ -55,7 +58,7 @@ Navegador en Android / iOS / computadora
 
 ## Comunicación y límites de confianza
 
-1. La aplicación React solicita un recurso a `/api/v1/...` mediante HTTPS.
+1. La aplicación React solicita un recurso a `/api/...` mediante HTTPS.
 2. El navegador envía la cookie de sesión de mismo origen; las operaciones que modifican datos incluyen token CSRF.
 3. PHP autentica al usuario y comprueba su rol/permisos para cada operación. Valida tipos, rangos, relaciones y versiones esperadas.
 4. La capa de aplicación usa PDO con parámetros enlazados. Las transacciones abarcan las escrituras relacionadas y su registro de auditoría.
@@ -73,7 +76,7 @@ frontend/
   src/
     app/                  # arranque, rutas y configuración
     components/           # controles visuales reutilizables
-    features/             # expedientes, asistencia, evaluaciones, celebraciones
+    features/             # módulos funcionales, incluida auditoría
     services/             # cliente HTTP y contratos API
     offline/              # IndexedDB, cola y estado de sincronización
 backend/
@@ -87,6 +90,7 @@ backend/
     Security/             # sesión, CSRF y permisos
     Infrastructure/
       Database/           # conexión PDO y migraciones
+      BackupAdministration.php # exportación y custodia de respaldos privados
       Celebrations/       # catálogos, eventos, cupos, asignaciones e historial
       MassSchedules/      # tipos litúrgicos y periodos de horarios habituales
 database/
@@ -97,9 +101,9 @@ docs/
 
 La estructura real ya incluye `backend/src/Config`, `backend/src/Infrastructure/Database`, `backend/bin` y `database/migrations`. Se mantendrá una separación sencilla entre frontend, backend y base de datos. Las reglas de autorización y validación residen en el backend. Las migraciones son archivos versionados y se ejecutan explícitamente desde CLI, nunca en cada petición.
 
-## Funcionamiento offline y sincronización
+## Etapas futuras: funcionamiento offline y sincronización
 
-La estrategia detallada y sus limitaciones por plataforma se describe también en [DATABASE.md](./DATABASE.md) y [SECURITY.md](./SECURITY.md).
+La estrategia descrita a continuación es futura y no forma parte de la PWA instalable actual. Sus límites de seguridad y plataforma se describen también en [DATABASE.md](./DATABASE.md) y [SECURITY.md](./SECURITY.md).
 
 - Comenzar offline progresivamente con operaciones administrativas de bajo riesgo que se definan con la coordinación; una opción inicial es capturar marcas de asistencia de sesiones descargadas previamente.
 - Antes de permitir una edición offline, descargar únicamente el subconjunto de datos que el usuario necesita y está autorizado a consultar. No se permite administrar usuarios, permisos ni catálogos críticos sin conexión.
@@ -124,6 +128,8 @@ La migración inicial utiliza tipos y sentencias comunes a MySQL 8.4 y MariaDB, 
 
 - Compilar Vite y subir solo los activos estáticos de producción junto al punto de entrada PHP de la API.
 - Usar PHP 8.2+ y MariaDB/InnoDB del plan contratado; la aplicación no requiere Node.js persistente, contenedores, Cron Jobs o servicios adicionales.
+- La función de respaldo requiere las extensiones PHP `PharData` y `zlib`; en el equipo local ambas están disponibles, pero debe comprobarse en NEUBOX. El backend rechaza la operación si faltan.
+- Mantener `backend/storage/backups` y `backend/storage/monaguillos` fuera del `DOCUMENT_ROOT` real. El backend comprueba esa condición y no crea ni sirve respaldos cuando el almacenamiento queda expuesto al webroot.
 - Servir el frontend y `/api` por HTTPS bajo el mismo dominio/origen cuando el panel de NEUBOX lo permita.
 - Mantener el código privado de PHP y la configuración sensible fuera del directorio web público si el hosting permite esa disposición. Si no, el directorio público debe contener solo el punto de entrada y archivos necesarios, con acceso HTTP bloqueado a configuración y código interno.
 - Configurar la conexión a MariaDB mediante variables de entorno o el mecanismo privado equivalente del panel. No incluir contraseñas en Git ni en el bundle de Vite.

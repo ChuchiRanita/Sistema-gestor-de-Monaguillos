@@ -3,6 +3,8 @@
 declare(strict_types=1);
 
 use App\Http\Controllers\AuthController;
+use App\Http\Controllers\AuditController;
+use App\Http\Controllers\BackupController;
 use App\Http\Controllers\AttendanceController;
 use App\Http\Controllers\CelebrationsController;
 use App\Http\Controllers\EvaluationsController;
@@ -20,6 +22,8 @@ $router = new Router();
 $healthController = new HealthController();
 $sessions = new SessionManager();
 $authController = new AuthController($sessions);
+$auditController = new AuditController($sessions);
+$backupController = new BackupController($sessions);
 $attendanceController = new AttendanceController($sessions);
 $celebrationsController = new CelebrationsController($sessions);
 $massSchedulesController = new MassSchedulesController($sessions);
@@ -34,6 +38,15 @@ $databaseHealthController = new DatabaseHealthController(
 $router->get('/api/health', [$healthController, 'show']);
 $router->get('/api/health/database', [$databaseHealthController, 'show']);
 $router->get('/api/auth/me', [$authController, 'me']);
+$router->get('/api/audit', [$auditController, 'index']);
+$router->get('/api/backups', [$backupController, 'index']);
+$router->post('/api/backups', [$backupController, 'create']);
+$router->post(
+    '/api/backups/{id}/restore-record',
+    [$backupController, 'recordManualRestore'],
+);
+$router->get('/api/backups/{id}/download', [$backupController, 'download']);
+$router->delete('/api/backups/{id}', [$backupController, 'delete']);
 $router->post('/api/auth/login', [$authController, 'login']);
 $router->post('/api/auth/logout', [$authController, 'logout']);
 $router->get('/api/settings/coordination', [$settingsController, 'coordination']);

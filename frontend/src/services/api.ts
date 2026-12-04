@@ -7,6 +7,45 @@ export interface CoordinationSettings {
   organizationName: string | null
 }
 
+export interface AuditEvent {
+  id: string
+  actorUserId: string | null
+  actorUsername: string
+  module: string
+  action: string
+  entityType: string
+  entityId: string
+  occurredAt: string
+  result: string
+  contextSummary: string
+}
+
+export interface AuditResponse {
+  items: AuditEvent[]
+  pagination: {
+    page: number
+    perPage: number
+    total: number
+    pageCount: number
+  }
+  filters: {
+    actions: string[]
+    users: Array<{ id: string; username: string }>
+  }
+}
+
+export interface BackupMetadata {
+  id: string
+  createdAt: string | null
+  formatVersion: number | null
+  tableCount: number | null
+  photoCount: number | null
+  sizeBytes: number | null
+  sha256: string | null
+  schemaMigration: string | null
+  validationStatus: 'valid' | 'invalid'
+}
+
 export interface SessionUser {
   id: string
   username: string
@@ -543,6 +582,68 @@ function isRecord(value: unknown): value is Record<string, unknown> {
   return typeof value === 'object' && value !== null && !Array.isArray(value)
 }
 
+function isAuditEvent(value: unknown): value is AuditEvent {
+  return (
+    isRecord(value) &&
+    typeof value.id === 'string' &&
+    (typeof value.actorUserId === 'string' || value.actorUserId === null) &&
+    typeof value.actorUsername === 'string' &&
+    typeof value.module === 'string' &&
+    typeof value.action === 'string' &&
+    typeof value.entityType === 'string' &&
+    typeof value.entityId === 'string' &&
+    typeof value.occurredAt === 'string' &&
+    typeof value.result === 'string' &&
+    typeof value.contextSummary === 'string'
+  )
+}
+
+function isAuditResponse(value: unknown): value is AuditResponse {
+  return (
+    isRecord(value) &&
+    Array.isArray(value.items) &&
+    value.items.every(isAuditEvent) &&
+    isRecord(value.pagination) &&
+    Number.isInteger(value.pagination.page) &&
+    Number.isInteger(value.pagination.perPage) &&
+    Number.isInteger(value.pagination.total) &&
+    Number.isInteger(value.pagination.pageCount) &&
+    isRecord(value.filters) &&
+    Array.isArray(value.filters.actions) &&
+    value.filters.actions.every((action) => typeof action === 'string') &&
+    Array.isArray(value.filters.users) &&
+    value.filters.users.every(
+      (user) =>
+        isRecord(user) &&
+        typeof user.id === 'string' &&
+        typeof user.username === 'string',
+    )
+  )
+}
+
+function isBackupMetadata(value: unknown): value is BackupMetadata {
+  return (
+    isRecord(value) &&
+    typeof value.id === 'string' &&
+    (typeof value.createdAt === 'string' || value.createdAt === null) &&
+    (Number.isInteger(value.formatVersion) || value.formatVersion === null) &&
+    (Number.isInteger(value.tableCount) || value.tableCount === null) &&
+    (Number.isInteger(value.photoCount) || value.photoCount === null) &&
+    (Number.isInteger(value.sizeBytes) || value.sizeBytes === null) &&
+    (typeof value.sha256 === 'string' || value.sha256 === null) &&
+    (typeof value.schemaMigration === 'string' || value.schemaMigration === null) &&
+    (value.validationStatus === 'valid' || value.validationStatus === 'invalid')
+  )
+}
+
+function readBackup(value: unknown): BackupMetadata {
+  if (!isBackupMetadata(value)) {
+    throw new Error('La API devolvió información de respaldo no válida.')
+  }
+
+  return value
+}
+
 function isAttendanceMarkStatus(value: unknown): value is AttendanceMarkStatus {
   return (
     value === 'pending' ||
@@ -792,15 +893,29 @@ async function request(
   path: string,
   options: RequestInit = {},
 ): Promise<unknown> {
-  const response = await fetch(`${apiBaseUrl}${path}`, {
-    ...options,
-    credentials: 'same-origin',
-    cache: 'no-store',
-    headers: {
-      Accept: 'application/json',
-      ...options.headers,
-    },
-  })
+  let response: Response
+
+  try {
+    response = await fetch(`${apiBaseUrl}${path}`, {
+      ...options,
+      credentials: 'same-origin',
+      cache: 'no-store',
+      headers: {
+        Accept: 'application/json',
+        ...options.headers,
+      },
+    })
+  } catch (error) {
+    if (error instanceof TypeError) {
+      window.dispatchEvent(new Event('app:connection-lost'))
+      throw new ApiError(
+        'No se pudo conectar con el servidor. Verifica tu conexión; los cambios no se guardaron.',
+        0,
+      )
+    }
+
+    throw error
+  }
 
   let payload: unknown
 
@@ -945,6 +1060,62 @@ export async function saveCoordinationSettings(
   }
 
   return readCoordinationSettings(payload.settings)
+}
+
+export async function listBackups(signal?: AbortSignal): Promise<BackupMetadata[]> {
+  const payload = await request('/backups', { signal })
+  if (!isRecord(payload) || !Array.isArray(payload.backups)) {
+    throw new Error('La API devolvió una lista de respaldos no válida.')
+  }
+
+  return payload.backups.map(readBackup)
+}
+
+export async function createBackup(
+  csrfToken: string,
+): Promise<BackupMetadata> {
+  const payload = await request(
+    '/backups',
+    jsonOptions('POST', {}, csrfToken),
+  )
+  if (!isRecord(payload)) {
+    throw new Error('La API devolvió un respaldo no válido.')
+  }
+
+  const backup = readBackup(payload.backup)
+  if (backup.validationStatus !== 'valid') {
+    throw new Error('El respaldo creado no pasó la validación.')
+  }
+
+  return backup
+}
+
+export async function deleteBackup(
+  id: string,
+  csrfToken: string,
+): Promise<void> {
+  await request(`/backups/${encodeURIComponent(id)}`, {
+    method: 'DELETE',
+    headers: { 'X-CSRF-Token': csrfToken },
+  })
+}
+
+export async function recordManualBackupRestore(
+  id: string,
+  csrfToken: string,
+): Promise<void> {
+  await request(`/backups/${encodeURIComponent(id)}/restore-record`, {
+    method: 'POST',
+    headers: {
+      'Content-Type': 'application/json',
+      'X-CSRF-Token': csrfToken,
+    },
+    body: JSON.stringify({ confirmed: true }),
+  })
+}
+
+export function getBackupDownloadUrl(id: string): string {
+  return `${apiBaseUrl}/backups/${encodeURIComponent(id)}/download`
 }
 
 export function getSession(
@@ -2923,4 +3094,34 @@ export async function deleteMassSchedulePeriod(
   ) {
     throw new Error('La API no confirmó la eliminación del periodo.')
   }
+}
+
+export async function listAuditEvents(
+  filters: {
+    module: string
+    action: string
+    userId: string
+    dateFrom: string
+    dateTo: string
+    page: number
+    perPage: number
+  },
+  signal?: AbortSignal,
+): Promise<AuditResponse> {
+  const query = new URLSearchParams({
+    page: String(filters.page),
+    perPage: String(filters.perPage),
+  })
+  for (const [key, value] of Object.entries(filters)) {
+    if (typeof value === 'string' && value !== '') {
+      query.set(key, value)
+    }
+  }
+
+  const payload = await request(`/audit?${query}`, { signal })
+  if (!isAuditResponse(payload)) {
+    throw new Error('La API devolvió un historial de auditoría no válido.')
+  }
+
+  return payload
 }

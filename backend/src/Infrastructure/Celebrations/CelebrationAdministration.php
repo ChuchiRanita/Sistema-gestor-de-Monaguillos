@@ -1318,12 +1318,13 @@ final class CelebrationAdministration
     ): void {
         $statement = $this->connection->prepare(
             'INSERT INTO audit_log '
-            . '(id, actor_user_id, action, entity_type, entity_id, before_data, after_data) '
-            . 'VALUES (:id, :actor_id, :action, \'celebration\', :entity_id, :before_data, :after_data)',
+            . '(id, actor_user_id, module, action, result, entity_type, entity_id, before_data, after_data) '
+            . 'VALUES (:id, :actor_id, :module, :action, \'success\', \'celebration\', :entity_id, :before_data, :after_data)',
         );
         $statement->execute([
             'id' => Uuid::v4(),
             'actor_id' => $actorId,
+            'module' => 'celebrations',
             'action' => $action,
             'entity_id' => $entityId,
             'before_data' => $before === null

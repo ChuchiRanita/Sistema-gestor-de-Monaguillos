@@ -6,6 +6,7 @@ export type SectionId =
   | 'celebrations'
   | 'services'
   | 'users'
+  | 'audit'
   | 'settings'
 
 export interface NavigationItem {
@@ -56,6 +57,12 @@ export const navigationItems: NavigationItem[] = [
     label: 'Usuarios',
     description: 'Cuentas de operadores, roles y acceso.',
     permission: 'users.read',
+  },
+  {
+    id: 'audit',
+    label: 'Auditoría',
+    description: 'Historial de acciones importantes del sistema.',
+    permission: 'audit.read',
   },
   {
     id: 'settings',

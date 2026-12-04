@@ -922,11 +922,11 @@ final class EvaluationAdministration
             ]);
             $this->writeAudit(
                 $actorId,
-                $applicationId,
+                (string) $existing['id'],
                 'evaluation_result_saved',
                 null,
                 [
-                    'monaguilloId' => $monaguilloId,
+                    'applicationId' => $applicationId,
                     'answeredCount' => count($answers),
                     'scoreAvailable' => $score !== null,
                 ],
@@ -1711,12 +1711,13 @@ final class EvaluationAdministration
     ): void {
         $statement = $this->connection->prepare(
             'INSERT INTO audit_log '
-            . '(id, actor_user_id, action, entity_type, entity_id, before_data, after_data) '
-            . 'VALUES (:id, :actor_id, :action, :entity_type, :entity_id, :before_data, :after_data)',
+            . '(id, actor_user_id, module, action, result, entity_type, entity_id, before_data, after_data) '
+            . 'VALUES (:id, :actor_id, :module, :action, \'success\', :entity_type, :entity_id, :before_data, :after_data)',
         );
         $statement->execute([
             'id' => Uuid::v4(),
             'actor_id' => $actorId,
+            'module' => 'evaluations',
             'action' => $action,
             'entity_type' => 'evaluation',
             'entity_id' => $entityId,

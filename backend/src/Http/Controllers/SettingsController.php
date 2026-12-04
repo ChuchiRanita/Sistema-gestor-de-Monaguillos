@@ -44,7 +44,8 @@ final class SettingsController
     public function updateCoordination(array $parameters = []): void
     {
         $connection = ConnectionFactory::create();
-        (new AuthService($connection, $this->sessions))->requirePermission('catalogs.manage');
+        $actor = (new AuthService($connection, $this->sessions))
+            ->requirePermission('catalogs.manage');
         $payload = Request::jsonBody();
         $this->csrfProtection->assertValid($this->sessions);
 
@@ -57,6 +58,7 @@ final class SettingsController
 
         JsonResponse::send([
             'settings' => (new CoordinationSettingsAdministration($connection))->save(
+                $actor['id'],
                 $payload['organizationName'],
             ),
         ]);

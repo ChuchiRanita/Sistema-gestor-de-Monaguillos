@@ -887,12 +887,13 @@ final class MonaguilloAdministration
     ): void {
         $statement = $this->connection->prepare(
             'INSERT INTO audit_log '
-            . '(id, actor_user_id, action, entity_type, entity_id, before_data, after_data) '
-            . 'VALUES (:id, :actor_id, :action, :entity_type, :entity_id, :before_data, :after_data)',
+            . '(id, actor_user_id, module, action, result, entity_type, entity_id, before_data, after_data) '
+            . 'VALUES (:id, :actor_id, :module, :action, \'success\', :entity_type, :entity_id, :before_data, :after_data)',
         );
         $statement->execute([
             'id' => Uuid::v4(),
             'actor_id' => $actorId,
+            'module' => 'monaguillos',
             'action' => $action,
             'entity_type' => 'monaguillo',
             'entity_id' => $entityId,

@@ -2,7 +2,7 @@
 
 ## Propósito y principios
 
-Este documento describe el modelo relacional y las migraciones actuales. `database/migrations/202612020001_create_initial_schema.sql` crea el esquema inicial; las migraciones `202612020002` a `202612020004` agregan permisos, revocación de sesiones y limitación de intentos de login. `202612020005_add_monaguillo_profiles.sql` agrega los datos del expediente y permisos específicos del módulo. Las migraciones `202612020006` y `202612020007` amplían asistencias y evaluaciones; `202612030001_expand_celebration_assignments.sql` amplía celebraciones, cupos, asignaciones y permisos; `202612030002_add_mass_schedule_periods.sql` agrega periodos de horarios habituales de misa y periodos de participación. `backend/bin/migrate.php` registra y aplica migraciones. No se han importado datos del Excel.
+Este documento describe el modelo relacional y las migraciones actuales. `database/migrations/202612020001_create_initial_schema.sql` crea el esquema inicial; las migraciones `202612020002` a `202612020004` agregan permisos, revocación de sesiones y limitación de intentos de login. `202612020005_add_monaguillo_profiles.sql` agrega los datos del expediente y permisos específicos del módulo. Las migraciones `202612020006` y `202612020007` amplían asistencias y evaluaciones; `202612030001_expand_celebration_assignments.sql` amplía celebraciones, cupos, asignaciones y permisos; `202612030002_add_mass_schedule_periods.sql` agrega periodos de horarios habituales de misa y periodos de participación; `202612030006_add_backup_permission.sql` y `202612030007_repair_backup_permission_seed.sql` establecen el permiso de respaldos y su asignación únicamente al Administrador. `backend/bin/migrate.php` registra y aplica migraciones. No se han importado datos del Excel.
 
 Principios:
 
@@ -32,6 +32,7 @@ Principios:
 - La migración `202612030001` se aplicó localmente. Agrega snapshots y responsables a celebraciones/asignaciones, crea `celebration_role_requirements` y carga permisos granulares. El SQL emplea ALTERs e índices compatibles con MySQL/MariaDB; aún debe validarse en la versión exacta de MariaDB de NEUBOX.
 - La migración `202612030002` se aplicó localmente contra MySQL Community Server 8.4.3 y el estado quedó actualizado. Reutiliza el catálogo `services` y `monaguillo_services`, crea las dos tablas de periodos y asigna los permisos de lectura/gestión. La compatibilidad con la versión exacta de MariaDB de NEUBOX sigue pendiente de validar.
 - La migración `202612030003` se aplicó localmente y crea `coordination_settings` para guardar el nombre institucional opcional. No carga un nombre predeterminado; la fila se crea al guardar el primer valor. La compatibilidad con la versión exacta de MariaDB de NEUBOX aún debe validarse.
+- La migración `202612030006` intentó registrar `backups.manage` con un ID ya utilizado por `monaguillos.create`; `202612030007` lo registra con un ID libre y asegura su asignación solo al rol Administrador. No se crea una tabla de respaldos: los archivos y manifiestos permanecen en almacenamiento privado, y las acciones se registran en `audit_log`.
 
 El diagnóstico `GET /api/health/database` informa `backend`, `database` y `migrations_up_to_date`. Requiere el secreto `DIAGNOSTICS_TOKEN` en el encabezado `X-Diagnostics-Token`; respuestas y logs no exponen credenciales ni detalles internos.
 
@@ -147,10 +148,12 @@ Las fechas de ROLL sin año se conservan como texto de origen hasta aclararlas. 
 
 | Tabla | Campos importantes y propósito |
 |---|---|
-| `audit_log` | `id`, `actor_user_id` nullable, `action`, `entity_type`, `entity_id`, `occurred_at`, `before_data`/`after_data` mínimos y redactados cuando corresponda. Inmutable y sin guardar contraseñas, tokens ni datos innecesarios. `entity_type` + `entity_id` no tiene FK polimórfica; se conserva como referencia de auditoría, mientras `actor_user_id` sí referencia a `users`. |
+| `audit_log` | `id`, `actor_user_id` nullable, `module`, `action`, `result`, `entity_type`, `entity_id`, `occurred_at`, `before_data`/`after_data` mínimos. Los registros representan operaciones exitosas y se escriben en la misma transacción del cambio; la consulta web no devuelve los valores internos. La aplicación no expone operaciones API para editarlos o eliminarlos. `entity_type` + `entity_id` no tiene FK polimórfica; se conserva como referencia de auditoría, mientras `actor_user_id` sí referencia a `users`. |
 | `import_batches` | `id`, `file_name`, `file_sha256`, `started_by`, `status`, `created_at`, `updated_at`, `completed_at`, resumen. Una versión exacta de fuente por lote. |
 | `import_source_entries` | `id`, `batch_id`, `sheet_name` exacto, `cell_reference`, `source_column`, `raw_value`, `raw_formula`, `number_format`, `proposed_value`, `review_status`, `reviewed_by`, `reviewed_at`, `decision_notes`, marcas de tiempo. Retiene trazabilidad incluso si la fila queda sin vincular. Los registros de dominio importados pueden referenciarla mediante `source_entry_id` nullable. |
 | `sync_operations` | UUID de operación único, `user_id`, `payload_hash`, `received_at`, `processed_at`, `status`/`result_code`, `updated_at`. Recibo idempotente para no aplicar dos veces la misma operación; no hace falta guardar una segunda copia indefinida del payload sensible. |
+
+Los archivos de respaldo contienen el volcado lógico de las tablas InnoDB, `schema_migrations`, las fotografías privadas y una copia de los archivos de migración. El manifiesto de archivo y su suma SHA-256 se guardan en `backend/storage/backups`; no se agrega una tabla de respaldos a MariaDB. El evento de creación se escribe después de completar el volcado, por lo que queda en la base activa y en respaldos posteriores, pero no en el snapshot que lo generó.
 
 La cola de cambios no sincronizados vive en IndexedDB; MariaDB conserva el recibo/resultado de operaciones ya recibidas. Las filas editables que participen en sincronización usan `version` entera para control optimista. El servidor rechaza la repetición del UUID con contenido diferente y devuelve conflicto si la versión esperada no coincide.
 
@@ -163,6 +166,7 @@ La cola de cambios no sincronizados vive en IndexedDB; MariaDB conserva el recib
 - No borrar una versión de evaluación usada. Archivar catálogos, no eliminar opciones históricas.
 - Índices por claves foráneas y consultas de historial: fecha de sesión/celebración/aplicación, persona-fecha y tipo-fecha. Añadir índices adicionales solo cuando consultas reales lo justifiquen.
 - Los registros mutables tienen `created_at`, `updated_at` y, si son editables offline, `version`. Las entradas de auditoría son append-only con `occurred_at`; no se actualizan.
+- `audit_log.module` agrupa los eventos para consulta y `result` identifica explícitamente el resultado, sin un valor predeterminado para nuevas escrituras. Las migraciones `202612030004_expand_audit_log.sql` y `202612030005_require_audit_result.sql` asignan valores a los eventos anteriores y obligan a especificar el resultado en eventos nuevos. El módulo `backups` audita creación, descarga solicitada, eliminación y registro de restauración manual.
 - Toda escritura que actualiza un resultado y su auditoría, o procesa una operación sincronizada y su recibo, se ejecuta en una transacción.
 
 ## Decisiones que requieren confirmación
