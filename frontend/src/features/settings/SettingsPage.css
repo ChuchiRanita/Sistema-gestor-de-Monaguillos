@@ -5,7 +5,7 @@
 .settings-section {
   margin-top: 20px;
   padding: clamp(18px, 3vw, 26px);
-  border: 1px solid #e8e6ed;
+  border: 1px solid var(--color-border);
   border-radius: 16px;
   background: #fff;
 }
@@ -20,7 +20,7 @@
 
 .settings-section-heading h2 {
   margin: 8px 0 0;
-  color: #302a3a;
+  color: var(--color-text);
   font-family: var(--font-display);
   font-size: clamp(20px, 2.4vw, 25px);
   font-weight: 600;
@@ -28,7 +28,7 @@
 
 .settings-section-heading p:not(.card-label) {
   margin: 8px 0 0;
-  color: #706d7b;
+  color: var(--color-muted);
   font-size: 13px;
   line-height: 1.55;
 }
@@ -40,14 +40,14 @@
 }
 
 .settings-general-form .field small {
-  color: #777586;
+  color: var(--color-muted);
   font-size: 12px;
   line-height: 1.5;
 }
 
 .settings-help {
   margin: 0;
-  color: #716e7b;
+  color: var(--color-muted);
   font-size: 13px;
 }
 
@@ -72,21 +72,21 @@
   justify-content: space-between;
   gap: 18px;
   padding: 18px;
-  border: 1px solid #eeecf1;
+  border: 1px solid var(--color-border);
   border-radius: 12px;
-  background: #fcfbfd;
+  background: var(--color-surface);
 }
 
 .settings-link-card h3 {
   margin: 0;
-  color: #363142;
+  color: var(--color-text-secondary);
   font-size: 15px;
   font-weight: 650;
 }
 
 .settings-link-card p {
   margin: 7px 0 0;
-  color: #716e7b;
+  color: var(--color-muted);
   font-size: 13px;
   line-height: 1.5;
 }
@@ -101,7 +101,7 @@
   align-items: center;
   flex-wrap: wrap;
   gap: 10px;
-  color: #514d60;
+  color: var(--color-text-secondary);
   font-size: 14px;
 }
 
@@ -110,7 +110,7 @@
   height: 9px;
   flex: 0 0 auto;
   border-radius: 50%;
-  background: #a7a5ae;
+  background: var(--color-border-strong);
 }
 
 .settings-status-connected {

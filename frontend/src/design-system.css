@@ -1,0 +1,820 @@
+:root {
+  color-scheme: light;
+  font-family: Inter, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+  color: #1e293b;
+  background: #eaf0f8;
+  --font-display: Inter, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+  --color-background: #eaf0f8;
+  --color-surface: #f3f6fc;
+  --color-surface-strong: #ffffff;
+  --color-surface-inset: #edf3fb;
+  --color-border: #d7e1ef;
+  --color-border-strong: #bfd0e6;
+  --color-primary: #2563eb;
+  --color-primary-deep: #1e3a8a;
+  --color-primary-hover: #1d4ed8;
+  --color-primary-muted: #5b7cb4;
+  --color-primary-soft: #e6effd;
+  --color-secondary: #3b82f6;
+  --color-sky: #60a5fa;
+  --color-accent: #0d9488;
+  --color-text: #1e293b;
+  --color-text-secondary: #334155;
+  --color-muted: #5b6b82;
+  --color-focus: #93c5fd;
+  --color-success: #24734f;
+  --color-success-soft: #e8f4ec;
+  --color-warning: #9a6b16;
+  --color-warning-soft: #fff7e7;
+  --color-danger: #a63e3e;
+  --color-danger-soft: #fff1f1;
+  --radius-control: 11px;
+  --radius-card: 17px;
+  --shadow-card:
+    5px 5px 14px rgb(161 177 201 / 25%),
+    -5px -5px 14px rgb(255 255 255 / 78%);
+  --shadow-card-hover:
+    7px 7px 17px rgb(161 177 201 / 30%),
+    -6px -6px 16px rgb(255 255 255 / 84%);
+  --shadow-inset:
+    inset 2px 2px 5px rgb(169 185 207 / 28%),
+    inset -2px -2px 5px rgb(255 255 255 / 84%);
+}
+
+body {
+  color: var(--color-text);
+  background: var(--color-background);
+}
+
+::selection {
+  color: #ffffff;
+  background: var(--color-primary-deep);
+}
+
+a:focus-visible,
+button:focus-visible,
+.button:focus-visible,
+.field input:focus-visible,
+.field select:focus-visible,
+.field textarea:focus-visible {
+  outline: 3px solid var(--color-focus);
+  outline-offset: 3px;
+}
+
+.app-shell {
+  background:
+    radial-gradient(ellipse at 86% 4%, rgb(96 165 250 / 8%), transparent 32%),
+    var(--color-background);
+}
+
+.topbar,
+.login-header {
+  border-color: var(--color-border);
+  background: rgb(243 246 252 / 92%);
+  box-shadow: 0 4px 16px rgb(30 58 138 / 5%);
+  backdrop-filter: blur(12px);
+  padding-top: max(0px, env(safe-area-inset-top));
+}
+
+.brand-mark {
+  border-radius: 14px;
+  background: linear-gradient(145deg, var(--color-primary), var(--color-primary-deep));
+  box-shadow:
+    3px 3px 8px rgb(30 58 138 / 20%),
+    -2px -2px 6px rgb(255 255 255 / 45%);
+}
+
+.brand-copy strong,
+.account-summary strong,
+.user-identity strong,
+.panel-heading h2,
+.section-title-row h2 {
+  color: var(--color-text);
+}
+
+.brand-copy span,
+.topbar-caption,
+.account-summary span,
+.sidebar-footer,
+.page-footer,
+.breadcrumb,
+.card-label,
+.sidebar-label {
+  color: var(--color-muted);
+}
+
+.sidebar {
+  border-color: var(--color-border);
+  background: #e8eff9;
+}
+
+.sidebar-label,
+.card-label {
+  letter-spacing: 0.12em;
+}
+
+.nav-link {
+  border-radius: 12px;
+  color: var(--color-text-secondary);
+  transition:
+    background-color 140ms ease,
+    box-shadow 140ms ease,
+    color 140ms ease,
+    transform 140ms ease;
+}
+
+.nav-link:hover {
+  background: rgb(255 255 255 / 54%);
+  color: var(--color-primary-deep);
+}
+
+.nav-link-active {
+  background: linear-gradient(145deg, #eaf1fc, #e0eafa);
+  color: var(--color-primary-deep);
+  box-shadow: var(--shadow-inset);
+}
+
+.sidebar-indicator {
+  background: var(--color-success);
+  box-shadow: 0 0 0 3px var(--color-success-soft);
+}
+
+.main-content {
+  width: min(100%, 1240px);
+  padding-top: 32px;
+}
+
+.eyebrow {
+  color: var(--color-primary-deep);
+}
+
+.eyebrow-line {
+  background: var(--color-accent);
+}
+
+.welcome-panel {
+  border-color: var(--color-border-strong);
+  border-radius: 22px;
+  background:
+    radial-gradient(ellipse at 82% 50%, rgb(96 165 250 / 12%), transparent 38%),
+    linear-gradient(135deg, #f3f6fc 0%, #e6effd 100%);
+  box-shadow: var(--shadow-card);
+}
+
+.welcome-panel h1,
+.login-intro h1,
+.page-heading h1,
+.audit-heading h1,
+.attendance-heading h1,
+.attendance-detail-heading h1,
+.monaguillos-heading h1,
+.monaguillo-profile-heading h1,
+.monaguillo-error-state h1,
+.celebrations-heading h1,
+.mass-schedules-heading h1 {
+  color: var(--color-text);
+  font-family: var(--font-display);
+  font-weight: 650;
+  letter-spacing: -0.035em;
+}
+
+.welcome-description,
+.login-intro > p:last-child,
+.page-heading > p:last-child,
+.section-placeholder p,
+.card-detail,
+.summary-detail {
+  color: var(--color-muted);
+}
+
+.welcome-decoration .decoration-ring {
+  border-color: rgb(37 99 235 / 17%);
+}
+
+.welcome-decoration .decoration-ring-inner {
+  border-color: rgb(37 99 235 / 24%);
+}
+
+.welcome-decoration .decoration-dot {
+  border-color: #d7e7fc;
+  background: var(--color-primary);
+  box-shadow: 0 0 0 14px rgb(37 99 235 / 8%);
+}
+
+.dashboard-section,
+.dashboard-lower-grid,
+.status-grid {
+  min-width: 0;
+}
+
+.summary-card,
+.activity-panel,
+.quick-links-panel,
+.status-card,
+.next-step,
+.section-placeholder,
+.admin-panel,
+.user-row,
+.login-card,
+.session-card,
+.settings-section,
+.settings-link-card,
+.backup-card,
+.audit-filters,
+.audit-event-card,
+.audit-empty,
+.audit-loading,
+.attendance-stat-card,
+.attendance-filters,
+.attendance-session-card,
+.attendance-form-card,
+.attendance-participant-card,
+.attendance-empty,
+.monaguillo-history,
+.monaguillos-filters,
+.monaguillo-form-section,
+.monaguillo-profile-card,
+.monaguillo-loading,
+.monaguillo-error-state,
+.celebrations-panel,
+.celebrations-filters,
+.celebration-card,
+.celebration-history,
+.celebration-role-card,
+.celebration-catalog-form,
+.celebration-form-section,
+.celebration-edit-form,
+.celebration-assignment-form,
+.evaluation-form-card,
+.evaluation-list-card,
+.evaluation-template-card,
+.evaluation-application-row,
+.evaluation-participant-card,
+.evaluation-empty-card,
+.evaluation-form-section,
+.evaluation-stat-cards article,
+.evaluation-history-item,
+.mass-schedule-card,
+.mass-service-form {
+  border-color: var(--color-border);
+  border-radius: var(--radius-card);
+  background-color: var(--color-surface);
+  box-shadow: var(--shadow-card);
+}
+
+.attendance-filters,
+.audit-filters,
+.celebrations-filters,
+.monaguillos-filters {
+  background: var(--color-surface-inset);
+  box-shadow: var(--shadow-inset);
+}
+
+.summary-card {
+  position: relative;
+  overflow: hidden;
+  padding-top: 22px;
+  transition:
+    box-shadow 160ms ease,
+    transform 160ms ease;
+}
+
+.summary-card::before {
+  position: absolute;
+  top: 0;
+  left: 18px;
+  width: 38px;
+  height: 4px;
+  border-radius: 0 0 5px 5px;
+  background: var(--color-primary);
+  content: "";
+}
+
+.summary-card:hover,
+.settings-link-card:hover,
+.quick-links-panel:hover {
+  box-shadow: var(--shadow-card-hover);
+}
+
+.summary-value {
+  color: var(--color-primary-deep);
+}
+
+.text-link,
+.breadcrumb-button {
+  color: var(--color-primary-deep);
+  font-weight: 650;
+}
+
+.text-link:hover,
+.breadcrumb-button:hover {
+  color: var(--color-primary);
+}
+
+.quick-link {
+  min-height: 44px;
+  border-radius: 9px;
+  color: var(--color-text-secondary);
+}
+
+.quick-link:hover {
+  background: var(--color-primary-soft);
+  color: var(--color-primary-deep);
+}
+
+.quick-link > span:last-child {
+  color: var(--color-primary);
+}
+
+.activity-empty {
+  border-color: var(--color-border);
+  color: var(--color-muted);
+}
+
+.empty-mark,
+.next-step-mark,
+.card-icon,
+.user-avatar {
+  background: var(--color-primary-soft);
+  color: var(--color-primary-deep);
+}
+
+.empty-mark span {
+  background: var(--color-secondary);
+}
+
+.next-step-mark span {
+  background: var(--color-accent);
+}
+
+.api-icon {
+  background: var(--color-primary-soft);
+  color: var(--color-primary-deep);
+}
+
+.records-icon {
+  background: #e3f3f1;
+  color: var(--color-accent);
+}
+
+.api-status-panel,
+.attendance-session-summary {
+  border-color: var(--color-border);
+  border-radius: 13px;
+  background: var(--color-surface);
+  box-shadow: var(--shadow-card);
+}
+
+.connection-dot-connected,
+.connection-connected .connection-dot,
+.settings-status-connected {
+  background: var(--color-success);
+}
+
+.button {
+  min-height: 44px;
+  border-radius: var(--radius-control);
+  font-weight: 650;
+  transition:
+    background-color 140ms ease,
+    border-color 140ms ease,
+    box-shadow 140ms ease,
+    color 140ms ease,
+    transform 140ms ease;
+}
+
+.button-primary {
+  border-color: var(--color-primary);
+  background: linear-gradient(145deg, var(--color-primary), var(--color-primary-deep));
+  color: #ffffff;
+  box-shadow: 3px 3px 8px rgb(30 58 138 / 18%);
+}
+
+.button-primary:hover:not(:disabled) {
+  border-color: var(--color-primary-deep);
+  background: linear-gradient(145deg, var(--color-primary-hover), var(--color-primary-deep));
+  box-shadow: 4px 5px 10px rgb(30 58 138 / 22%);
+  transform: translateY(-1px);
+}
+
+.button-secondary {
+  border-color: var(--color-border-strong);
+  background: var(--color-surface);
+  color: var(--color-primary-deep);
+  box-shadow:
+    2px 2px 5px rgb(161 177 201 / 22%),
+    -2px -2px 5px rgb(255 255 255 / 72%);
+}
+
+.button-secondary:hover:not(:disabled) {
+  border-color: var(--color-primary-muted);
+  background: var(--color-primary-soft);
+}
+
+.button-quiet {
+  color: var(--color-text-secondary);
+}
+
+.button-quiet:hover:not(:disabled) {
+  background: var(--color-primary-soft);
+  color: var(--color-primary-deep);
+}
+
+.button-danger {
+  border-color: #e6baba;
+  background: var(--color-danger-soft);
+  color: var(--color-danger);
+}
+
+.button-danger:hover:not(:disabled) {
+  border-color: #d99595;
+  background: #fde7e7;
+}
+
+.app-shell :is(
+  input:not([type="checkbox"]):not([type="radio"]):not([type="file"]):not([type="hidden"]):not([type="button"]):not([type="submit"]):not([type="reset"]),
+  select,
+  textarea
+),
+.login-layout :is(
+  input:not([type="checkbox"]):not([type="radio"]):not([type="file"]):not([type="hidden"]):not([type="button"]):not([type="submit"]):not([type="reset"]),
+  select,
+  textarea
+) {
+  min-height: 42px;
+  border: 1px solid var(--color-border-strong);
+  border-radius: var(--radius-control);
+  background: var(--color-surface);
+  color: var(--color-text);
+  box-shadow: var(--shadow-inset);
+}
+
+.app-shell textarea,
+.login-layout textarea {
+  padding: 10px 12px;
+}
+
+.app-shell input::placeholder,
+.login-layout input::placeholder,
+.app-shell textarea::placeholder,
+.login-layout textarea::placeholder {
+  color: #7b8ba3;
+  opacity: 1;
+}
+
+.app-shell input[type="checkbox"],
+.app-shell input[type="radio"],
+.login-layout input[type="checkbox"],
+.login-layout input[type="radio"] {
+  accent-color: var(--color-primary);
+}
+
+.app-shell :is(input, select, textarea):focus-visible,
+.login-layout :is(input, select, textarea):focus-visible {
+  border-color: var(--color-primary);
+  outline: 3px solid rgb(37 99 235 / 25%);
+  outline-offset: 2px;
+}
+
+.photo-field input[type="file"] {
+  border-color: var(--color-border-strong);
+  border-radius: var(--radius-control);
+  background: var(--color-surface);
+  color: var(--color-text-secondary);
+}
+
+.photo-field input[type="file"]::file-selector-button {
+  border-color: var(--color-border-strong);
+  border-radius: 8px;
+  background: var(--color-primary-soft);
+  color: var(--color-primary-deep);
+}
+
+.evaluation-tabs,
+.celebrations-tabs {
+  border-color: var(--color-border);
+}
+
+.celebrations-tabs {
+  border-radius: 14px;
+  background: var(--color-surface);
+  box-shadow: var(--shadow-card);
+}
+
+.evaluation-tabs button,
+.celebrations-tabs button {
+  min-height: 44px;
+  border-radius: 10px;
+  color: var(--color-muted);
+  transition:
+    background-color 140ms ease,
+    color 140ms ease;
+}
+
+.evaluation-tabs button.is-selected {
+  border-bottom-color: var(--color-primary);
+  color: var(--color-primary-deep);
+}
+
+.celebrations-tabs button.is-selected {
+  background: var(--color-primary-soft);
+  color: var(--color-primary-deep);
+}
+
+.monaguillos-table-wrap,
+.mass-schedule-table-wrap {
+  border-color: var(--color-border);
+  border-radius: var(--radius-card);
+  background: var(--color-surface);
+  box-shadow: var(--shadow-card);
+}
+
+.monaguillos-table th,
+.mass-schedule-table th {
+  background: #eaf1fb;
+  color: var(--color-text-secondary);
+}
+
+.monaguillos-table td,
+.mass-schedule-table td {
+  border-color: var(--color-border);
+  color: var(--color-text-secondary);
+}
+
+.monaguillos-table tr:hover td,
+.mass-schedule-table tbody tr:hover td {
+  background: rgb(230 239 253 / 45%);
+}
+
+.monaguillos-table tr {
+  transition: background-color 140ms ease;
+}
+
+.monaguillo-history-item,
+.celebration-history-item,
+.celebration-requirement-row,
+.celebration-catalog-list li,
+.mass-schedule-draft-row,
+.evaluation-criterion-editor,
+.evaluation-participant-picker,
+.evaluation-check-list,
+.evaluation-metadata-form,
+.evaluation-add-participant,
+.reset-password-form {
+  border-color: var(--color-border);
+  border-radius: 12px;
+  background-color: var(--color-surface);
+}
+
+.celebration-form-section,
+.celebration-edit-form,
+.celebration-assignment-form,
+.celebration-catalog-form,
+.evaluation-scale-editor,
+.reset-password-form {
+  background: var(--color-surface-inset);
+  box-shadow: var(--shadow-inset);
+}
+
+.backup-warning,
+.mass-schedule-delete-confirm {
+  border-color: #e7c98e;
+  border-radius: 12px;
+  background: var(--color-warning-soft);
+  color: #765414;
+}
+
+.form-error,
+.audit-error,
+.attendance-inline-error,
+.monaguillo-inline-error,
+.celebrations-error,
+.evaluation-history-error,
+.backup-card-actions .button-danger {
+  border-radius: 11px;
+}
+
+.form-success,
+.attendance-notice,
+.celebrations-notice,
+.evaluation-status.is-active,
+.monaguillo-status.is-active,
+.attendance-session-state.is-open,
+.backup-state.is-valid {
+  border-radius: 11px;
+}
+
+.audit-event-context,
+.profile-timestamps,
+.mass-schedule-table th,
+.mass-schedule-table td,
+.monaguillos-table td,
+.evaluation-history,
+.evaluation-history-detail dl > div {
+  border-color: var(--color-border);
+}
+
+.audit-module-tag,
+.celebration-card-title > span,
+.attendance-type {
+  color: var(--color-primary-deep);
+}
+
+.user-avatar {
+  border-radius: 14px;
+  box-shadow: var(--shadow-inset);
+}
+
+.login-layout {
+  min-height: 100vh;
+  background:
+    radial-gradient(ellipse at 82% 18%, rgb(96 165 250 / 14%), transparent 35%),
+    linear-gradient(145deg, #eaf0f8 0%, #f3f6fc 68%, #e6effd 100%);
+}
+
+.login-header {
+  border-bottom-color: var(--color-border);
+}
+
+.login-main {
+  max-width: 1120px;
+  grid-template-columns: minmax(0, 1fr) minmax(340px, 430px);
+  gap: clamp(42px, 8vw, 112px);
+}
+
+.login-intro {
+  position: relative;
+}
+
+.login-intro::after {
+  position: absolute;
+  top: -34px;
+  right: 12px;
+  color: var(--color-accent);
+  content: "✝";
+  font-size: 21px;
+  opacity: 0.75;
+}
+
+.login-intro h1 {
+  max-width: 540px;
+  color: var(--color-primary-deep);
+  font-family: var(--font-display);
+  font-size: clamp(38px, 4.7vw, 55px);
+  font-weight: 700;
+  line-height: 1.12;
+}
+
+.login-card {
+  border-radius: 22px;
+  box-shadow:
+    10px 10px 24px rgb(161 177 201 / 28%),
+    -8px -8px 22px rgb(255 255 255 / 82%);
+}
+
+.login-card-heading h2,
+.session-card h1 {
+  color: var(--color-text);
+  font-family: var(--font-display);
+}
+
+.login-submit {
+  min-height: 48px;
+}
+
+.login-security-note,
+.login-footer {
+  color: var(--color-muted);
+}
+
+.session-screen {
+  background: var(--color-background);
+}
+
+.welcome-panel h1 {
+  color: var(--color-primary-deep);
+}
+
+.page-heading {
+  margin-top: 24px;
+}
+
+.admin-panel,
+.settings-section {
+  border-radius: 20px;
+}
+
+.settings-link-card {
+  border-radius: 15px;
+}
+
+.settings-api-status {
+  color: var(--color-text-secondary);
+}
+
+.user-row {
+  border-color: var(--color-border);
+}
+
+.user-identity span,
+.user-identity small {
+  color: var(--color-muted);
+}
+
+.page-footer {
+  padding-bottom: max(0px, env(safe-area-inset-bottom));
+}
+
+.pwa-notice {
+  border-color: var(--color-border-strong);
+  border-radius: 15px;
+  background: var(--color-surface);
+  box-shadow: 0 12px 32px rgb(30 58 138 / 16%);
+  color: var(--color-text);
+}
+
+.user-actions .button,
+.pwa-notice .button,
+:is(
+  .audit-pagination,
+  .attendance-pagination,
+  .monaguillo-pagination,
+  .monaguillo-history-pagination,
+  .celebration-history-pagination,
+  .evaluation-pagination,
+  .celebrations-pagination
+) .button {
+  min-height: 40px;
+}
+
+.pwa-notice-warning {
+  border-color: #e7c98e;
+  background: var(--color-warning-soft);
+}
+
+@media (max-width: 1024px) {
+  .main-content {
+    padding-inline: clamp(20px, 3.5vw, 42px);
+  }
+}
+
+@media (max-width: 760px) {
+  .topbar,
+  .login-header {
+    padding-inline: 16px;
+  }
+
+  .main-content {
+    width: 100%;
+    padding: 20px 16px max(24px, env(safe-area-inset-bottom));
+  }
+
+  .login-main {
+    width: min(100% - 32px, 500px);
+    min-height: auto;
+    grid-template-columns: minmax(0, 1fr);
+    gap: 30px;
+    padding-top: 42px;
+  }
+
+  .login-intro::after {
+    top: -25px;
+    right: 4px;
+  }
+
+  .login-card {
+    padding: clamp(22px, 6vw, 30px);
+  }
+
+  .welcome-panel {
+    border-radius: 18px;
+  }
+}
+
+@media (max-width: 380px) {
+  .main-content {
+    padding-inline: 14px;
+  }
+
+  .topbar,
+  .login-header {
+    padding-inline: 13px;
+  }
+
+  .login-main {
+    width: calc(100% - 28px);
+  }
+
+  .login-card {
+    padding: 20px;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    scroll-behavior: auto !important;
+    transition-duration: 0.01ms !important;
+  }
+}

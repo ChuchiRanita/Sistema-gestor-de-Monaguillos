@@ -1,7 +1,7 @@
 :root {
   font-family: Inter, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
-  color: #302c3c;
-  background: #f5f6f8;
+  color: var(--color-text);
+  background: var(--color-background);
   font-synthesis: none;
   text-rendering: optimizeLegibility;
   -webkit-font-smoothing: antialiased;
@@ -9,7 +9,6 @@
   font-optical-sizing: auto;
   font-weight: 400;
 
-  --font-display: Georgia, "Times New Roman", serif;
 }
 
 * {
@@ -30,11 +29,11 @@ a {
 }
 
 a:focus-visible {
-  outline: 3px solid #a48ab5;
+  outline: 3px solid var(--color-focus);
   outline-offset: 3px;
 }
 
 ::selection {
   color: #fff;
-  background: #65487a;
+  background: var(--color-primary-deep);
 }

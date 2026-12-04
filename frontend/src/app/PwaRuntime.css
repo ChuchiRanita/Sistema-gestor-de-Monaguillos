@@ -10,11 +10,11 @@
   gap: 10px;
   padding: 12px 14px;
   transform: translateX(-50%);
-  border: 1px solid #d9c6e4;
+  border: 1px solid var(--color-border-strong);
   border-radius: 12px;
   background: #fff;
-  box-shadow: 0 8px 28px rgb(46 35 58 / 16%);
-  color: #302c3c;
+  box-shadow: 0 8px 28px rgb(30 58 138 / 16%);
+  color: var(--color-text);
   font-size: 13px;
   line-height: 1.4;
 }

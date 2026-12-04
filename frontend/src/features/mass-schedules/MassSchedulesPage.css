@@ -12,13 +12,13 @@
 
 .mass-schedules-heading h1 {
   margin: 8px 0;
-  color: #302c3c;
+  color: var(--color-text);
   font-size: clamp(24px, 4vw, 32px);
 }
 
 .mass-schedules-heading p:last-child {
   margin: 0;
-  color: #716d7b;
+  color: var(--color-muted);
   font-size: 13px;
 }
 
@@ -40,13 +40,13 @@
 
 .mass-schedule-section-heading h2 {
   margin: 6px 0 0;
-  color: #302c3c;
+  color: var(--color-text);
   font-size: 17px;
 }
 
 .mass-schedule-section-heading p:not(.card-label) {
   margin: 7px 0 0;
-  color: #716d7b;
+  color: var(--color-muted);
   font-size: 12px;
 }
 
@@ -69,7 +69,7 @@
 .mass-service-form label {
   display: grid;
   gap: 6px;
-  color: #625e6d;
+  color: var(--color-muted);
   font-size: 12px;
   font-weight: 600;
 }
@@ -87,10 +87,10 @@
   width: 100%;
   min-height: 40px;
   padding: 8px 10px;
-  border: 1px solid #dedde4;
+  border: 1px solid var(--color-border);
   border-radius: 8px;
   background: #fff;
-  color: #393544;
+  color: var(--color-text-secondary);
   font: inherit;
   font-size: 13px;
 }
@@ -119,14 +119,14 @@
 }
 
 .mass-schedule-table th {
-  color: #777382;
+  color: var(--color-muted);
   font-size: 11px;
   font-weight: 650;
   text-transform: uppercase;
 }
 
 .mass-schedule-table td {
-  color: #403b4a;
+  color: var(--color-text-secondary);
 }
 
 .mass-schedule-member-chip {
@@ -134,7 +134,7 @@
   margin: 0 5px 5px 0;
   padding: 4px 7px;
   border-radius: 6px;
-  background: #f3f1f6;
+  background: var(--color-primary-soft);
   font-size: 12px;
 }
 
@@ -142,14 +142,14 @@
   margin: 0;
   padding: 14px;
   border-radius: 8px;
-  background: #f8f7fa;
-  color: #716d7b;
+  background: var(--color-surface-inset);
+  color: var(--color-muted);
   font-size: 13px;
 }
 
 .mass-schedule-unassigned {
   margin-top: 15px;
-  color: #625e6d;
+  color: var(--color-muted);
   font-size: 13px;
 }
 
@@ -179,13 +179,13 @@
 
 .mass-schedule-help {
   margin: -4px 0 0;
-  color: #716d7b;
+  color: var(--color-muted);
   font-size: 12px;
   line-height: 1.5;
 }
 
 .mass-schedule-field-help {
-  color: #777382;
+  color: var(--color-muted);
   font-size: 11px;
   font-weight: 400;
   line-height: 1.4;
@@ -201,12 +201,12 @@
 }
 
 .mass-schedule-period-summary {
-  color: #625e6d;
+  color: var(--color-muted);
   font-size: 12px;
 }
 
 .mass-schedule-period-summary strong {
-  color: #403b4a;
+  color: var(--color-text-secondary);
 }
 
 .mass-schedule-period-actions .mass-schedule-help {
@@ -220,7 +220,7 @@
 
 .mass-schedule-period-form h3 {
   margin: 0;
-  color: #302c3c;
+  color: var(--color-text);
   font-size: 15px;
 }
 
@@ -236,13 +236,13 @@
   border: 1px solid #f0d7d7;
   border-radius: 10px;
   background: #fffafa;
-  color: #625e6d;
+  color: var(--color-muted);
   font-size: 13px;
   line-height: 1.5;
 }
 
 .mass-schedule-delete-confirm strong {
-  color: #302c3c;
+  color: var(--color-text);
 }
 
 .mass-schedule-delete-confirm p {
@@ -253,8 +253,8 @@
   margin: 0;
   padding: 12px 14px;
   border-radius: 9px;
-  background: #f8f7fa;
-  color: #625e6d;
+  background: var(--color-surface-inset);
+  color: var(--color-muted);
   font-size: 12px;
   line-height: 1.5;
 }
@@ -281,14 +281,14 @@
 }
 
 .mass-schedule-review {
-  color: #625e6d;
+  color: var(--color-muted);
   font-size: 13px;
   line-height: 1.5;
 }
 
 .mass-schedule-review h3 {
   margin: 0;
-  color: #302c3c;
+  color: var(--color-text);
   font-size: 15px;
 }
 
@@ -351,12 +351,12 @@
 }
 
 .mass-service-list strong {
-  color: #403b4a;
+  color: var(--color-text-secondary);
   font-size: 13px;
 }
 
 .mass-service-list span {
-  color: #777382;
+  color: var(--color-muted);
   font-size: 12px;
 }
 
@@ -411,7 +411,7 @@
 
   .mass-schedule-table tr {
     padding: 8px 0;
-    border-bottom: 1px solid #e9e7ed;
+    border-bottom: 1px solid var(--color-border);
   }
 
   .mass-schedule-table td {
@@ -424,7 +424,7 @@
 
   .mass-schedule-table td::before {
     content: attr(data-label);
-    color: #777382;
+    color: var(--color-muted);
     font-size: 11px;
     font-weight: 650;
   }

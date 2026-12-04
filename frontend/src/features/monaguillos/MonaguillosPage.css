@@ -19,13 +19,13 @@
 
 .monaguillo-history-heading h2 {
   margin: 4px 0;
-  color: #302c3c;
+  color: var(--color-text);
   font-size: 17px;
 }
 
 .monaguillo-history-heading p:last-child {
   margin: 0;
-  color: #777586;
+  color: var(--color-muted);
   font-size: 11px;
 }
 
@@ -42,10 +42,10 @@
   width: 100%;
   min-height: 39px;
   padding: 8px;
-  border: 1px solid #dedbe3;
+  border: 1px solid var(--color-border);
   border-radius: 8px;
   background: #fff;
-  color: #302c3c;
+  color: var(--color-text);
   font: inherit;
   font-size: 12px;
 }
@@ -60,8 +60,8 @@
   margin: 0;
   padding: 14px;
   border-radius: 9px;
-  background: #f8f7f9;
-  color: #777586;
+  background: var(--color-surface-inset);
+  color: var(--color-muted);
   font-size: 12px;
   text-align: center;
 }
@@ -95,20 +95,20 @@
 }
 
 .monaguillo-history-item strong {
-  color: #393547;
+  color: var(--color-text-secondary);
   font-size: 12px;
   overflow-wrap: anywhere;
 }
 
 .monaguillo-history-item > div span {
-  color: #858391;
+  color: var(--color-muted);
   font-size: 10px;
 }
 
 .monaguillo-history-item p {
   grid-column: 1 / -1;
   margin: 0;
-  color: #777586;
+  color: var(--color-muted);
   font-size: 11px;
   line-height: 1.5;
   white-space: pre-wrap;
@@ -120,8 +120,8 @@
   align-items: center;
   padding: 0 9px;
   border-radius: 999px;
-  background: #f1eff2;
-  color: #706b77;
+  background: var(--color-surface-inset);
+  color: var(--color-muted);
   font-size: 10px;
   font-weight: 650;
   white-space: nowrap;
@@ -153,7 +153,7 @@
   align-items: center;
   gap: 10px;
   margin-top: 12px;
-  color: #777586;
+  color: var(--color-muted);
   font-size: 10px;
 }
 
@@ -209,7 +209,7 @@
 .monaguillo-profile-heading h1,
 .monaguillo-error-state h1 {
   margin: 8px 0 5px;
-  color: #302c3c;
+  color: var(--color-text);
   font-family: var(--font-display);
   font-size: clamp(30px, 4vw, 39px);
   font-weight: 600;
@@ -219,7 +219,7 @@
 
 .monaguillos-heading > div > p:last-child {
   margin: 0;
-  color: #777586;
+  color: var(--color-muted);
   font-size: 14px;
 }
 
@@ -246,7 +246,7 @@
 
 .monaguillo-result-count {
   margin: 0 0 12px;
-  color: #777586;
+  color: var(--color-muted);
   font-size: 12px;
   white-space: nowrap;
 }
@@ -266,8 +266,8 @@
 
 .monaguillos-table th {
   padding: 13px 15px;
-  background: #faf9fb;
-  color: #777586;
+  background: var(--color-surface-inset);
+  color: var(--color-muted);
   font-size: 10px;
   font-weight: 700;
   letter-spacing: 0.06em;
@@ -277,14 +277,14 @@
 .monaguillos-table td {
   padding: 15px;
   border-top: 1px solid #efedf1;
-  color: #625e6d;
+  color: var(--color-muted);
   font-size: 12px;
   line-height: 1.45;
   vertical-align: middle;
 }
 
 .monaguillos-table td strong {
-  color: #363142;
+  color: var(--color-text-secondary);
   font-size: 13px;
   font-weight: 650;
 }
@@ -310,8 +310,8 @@
 }
 
 .monaguillo-status.is-inactive {
-  background: #f1eff2;
-  color: #706b77;
+  background: var(--color-surface-inset);
+  color: var(--color-muted);
 }
 
 .monaguillo-list-state {
@@ -322,7 +322,7 @@
   gap: 10px;
   margin: 0;
   padding: 24px;
-  color: #777586;
+  color: var(--color-muted);
   font-size: 13px;
   text-align: center;
 }
@@ -337,7 +337,7 @@
   justify-content: flex-end;
   gap: 12px;
   margin-top: 15px;
-  color: #777586;
+  color: var(--color-muted);
   font-size: 12px;
 }
 
@@ -393,7 +393,7 @@
 
 .form-section-heading h2 {
   margin: 6px 0 0;
-  color: #302c3c;
+  color: var(--color-text);
   font-size: 16px;
   font-weight: 650;
 }
@@ -412,10 +412,10 @@
   width: 100%;
   min-height: 100px;
   padding: 11px 12px;
-  border: 1px solid #dedbe3;
+  border: 1px solid var(--color-border);
   border-radius: 8px;
   background: #fff;
-  color: #302c3c;
+  color: var(--color-text);
   font: inherit;
   font-size: 14px;
   line-height: 1.5;
@@ -424,7 +424,7 @@
 
 .monaguillo-form textarea:focus-visible,
 .monaguillo-form input:focus-visible {
-  outline: 3px solid #c9b8d5;
+  outline: 3px solid var(--color-focus);
   outline-offset: 2px;
 }
 
@@ -442,16 +442,16 @@
   min-height: 28px;
   margin-right: 9px;
   padding: 0 9px;
-  border: 1px solid #e2dce7;
+  border: 1px solid var(--color-border);
   border-radius: 6px;
   background: #fff;
-  color: #5a416b;
+  color: var(--color-primary-deep);
   cursor: pointer;
   font: inherit;
 }
 
 .photo-field small {
-  color: #858391;
+  color: var(--color-muted);
   font-size: 11px;
   font-weight: 400;
 }
@@ -516,8 +516,8 @@
 
 .guardian-profile-card {
   grid-column: 1 / -1;
-  border-color: #e6dfea;
-  background: #fdfcff;
+  border-color: var(--color-border);
+  background: var(--color-surface);
 }
 
 .monaguillo-data-list {
@@ -533,13 +533,13 @@
 
 .monaguillo-data-list dt {
   margin-bottom: 5px;
-  color: #858391;
+  color: var(--color-muted);
   font-size: 11px;
 }
 
 .monaguillo-data-list dd {
   margin: 0;
-  color: #3e3948;
+  color: var(--color-text-secondary);
   font-size: 13px;
   font-weight: 600;
   overflow-wrap: anywhere;
@@ -548,7 +548,7 @@
 .profile-notes {
   min-height: 42px;
   margin: 0;
-  color: #625e6d;
+  color: var(--color-muted);
   font-size: 13px;
   line-height: 1.6;
   white-space: pre-wrap;
@@ -572,13 +572,13 @@
 .mass-schedule-period-list > li {
   display: grid;
   gap: 6px;
-  color: #625e6d;
+  color: var(--color-muted);
   font-size: 13px;
 }
 
 .participation-period-list strong,
 .mass-schedule-period-heading strong {
-  color: #3e3948;
+  color: var(--color-text-secondary);
 }
 
 .mass-schedule-period-heading {
@@ -609,7 +609,7 @@
   border: 1px solid #e8e9ed;
   border-radius: 14px;
   background: #fff;
-  color: #777586;
+  color: var(--color-muted);
   font-size: 13px;
 }
 
@@ -621,13 +621,13 @@
   padding: 0;
   border: 0;
   background: transparent;
-  color: #8a8895;
+  color: var(--color-muted);
   cursor: pointer;
   font: inherit;
 }
 
 .breadcrumb-button:hover {
-  color: #542f72;
+  color: var(--color-primary);
 }
 
 @media (max-width: 900px) {
@@ -716,7 +716,7 @@
 
   .monaguillos-table td::before {
     content: attr(data-label);
-    color: #858391;
+    color: var(--color-muted);
     font-size: 10px;
     font-weight: 650;
   }
